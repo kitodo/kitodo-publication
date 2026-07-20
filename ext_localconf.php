@@ -173,6 +173,13 @@ $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['scheduler']['tasks']['EWW\Dpf\Tasks\F
     )
 );
 
+\TYPO3\CMS\Extbase\Utility\ExtensionUtility::configurePlugin(
+    'EWW.' . $_EXTKEY,
+    'LandingPage',
+    ['LandingPage' => 'show'],
+    ['LandingPage' => 'show'] // USER_INT: always dynamic, never cache
+);
+
 \TYPO3\CMS\Core\Utility\ExtensionManagementUtility::addPItoST43($_EXTKEY, 'Classes/Plugins/MetaTags/MetaTags.php', '_metatags', 'list_type', true);
 $overrideSetup = 'plugin.tx_dpf_metatags.userFunc = EWW\Dpf\Plugins\MetaTags\MetaTags->main';
 \TYPO3\CMS\Core\Utility\ExtensionManagementUtility::addTypoScript($_EXTKEY, 'setup', $overrideSetup);
@@ -279,6 +286,21 @@ $signalSlotDispatcher->connect(
 
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfMigrateDlfMetadata'] =
     \EWW\Dpf\Updates\MigrateDlfMetadataUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixIsbnMetadataCollision'] =
+    \EWW\Dpf\Updates\FixIsbnMetadataCollisionUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixMetadataXpathAndLabels'] =
+    \EWW\Dpf\Updates\FixMetadataXpathAndLabelsUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddTypeSpecificSourceCitationRows'] =
+    \EWW\Dpf\Updates\AddTypeSpecificSourceCitationRowsUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixLandingPageLayoutMetadata'] =
+    \EWW\Dpf\Updates\FixLandingPageLayoutMetadataUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixInstitutionGroupMapping'] =
+    \EWW\Dpf\Updates\FixInstitutionGroupMappingUpdate::class;
 
 // Public search results vary per request and are never page-cached (plugin runs as USER_INT),
 // so its GET parameters carry no caching risk and don't need a cHash.
