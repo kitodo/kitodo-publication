@@ -302,6 +302,33 @@ $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixLandin
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixInstitutionGroupMapping'] =
     \EWW\Dpf\Updates\FixInstitutionGroupMappingUpdate::class;
 
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixMissingPlaceOfPublicationWrap'] =
+    \EWW\Dpf\Updates\FixMissingPlaceOfPublicationWrapUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfEmbedHostLinkInQuellenangabe'] =
+    \EWW\Dpf\Updates\EmbedHostLinkInQuellenangabeUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixMissingPlaceOfPublicationFormat'] =
+    \EWW\Dpf\Updates\FixMissingPlaceOfPublicationFormatUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixIsbnOtherVersionScope'] =
+    \EWW\Dpf\Updates\FixIsbnOtherVersionScopeUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixResearchDataUrl1LinkTypo'] =
+    \EWW\Dpf\Updates\FixResearchDataUrl1LinkTypoUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddFrenchTranslatedTitleRows'] =
+    \EWW\Dpf\Updates\AddFrenchTranslatedTitleRowsUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixIssnOtherVersionScope'] =
+    \EWW\Dpf\Updates\FixIssnOtherVersionScopeUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixQuellenangabeFieldRequiredGate'] =
+    \EWW\Dpf\Updates\FixQuellenangabeFieldRequiredGateUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixOtherVersionLocal1Position'] =
+    \EWW\Dpf\Updates\FixOtherVersionLocal1PositionUpdate::class;
+
 // Public search results vary per request and are never page-cached (plugin runs as USER_INT),
 // so its GET parameters carry no caching risk and don't need a cHash.
 // CacheHashCalculator::isExcludedParameter() does an exact match per key, no wildcards.

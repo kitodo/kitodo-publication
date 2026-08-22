@@ -2,7 +2,32 @@
 <f:if condition="{hasDocument}">
     <f:then>
         <div class="tx-dpf-landingpage">
+            <f:if condition="{embargoInfo.isEmbargoed}">
+                <div class="tx-dpf-embargo tx-dpf-metadata tx-dlf-metadata">
+                    <dl>
+                        <dt>Zugangsstatus</dt>
+                        <dd>Embargoed Access (bis {embargoInfo.embargoDate})</dd>
+                    </dl>
+                </div>
+            </f:if>
+
             <f:format.raw>{metadataHtml}</f:format.raw>
+
+            <f:if condition="{parentItems}">
+                <div class="tx-dpf-parentlink tx-dpf-metadata tx-dlf-metadata">
+                    <dl>
+                        <f:for each="{parentItems}" as="item">
+                            <dt>{item.relationLabel}</dt>
+                            <dd>
+                                <f:if condition="{item.url}">
+                                    <f:then><a href="{item.url}">{item.title -> f:format.htmlspecialchars()}</a></f:then>
+                                    <f:else>{item.title -> f:format.htmlspecialchars()}</f:else>
+                                </f:if>
+                            </dd>
+                        </f:for>
+                    </dl>
+                </div>
+            </f:if>
 
             <f:if condition="{downloads}">
                 <div class="tx-dpf-downloadtool tx-dlf-downloadtool">

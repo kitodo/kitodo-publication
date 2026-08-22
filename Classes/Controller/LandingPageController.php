@@ -90,12 +90,21 @@ class LandingPageController extends ActionController
             }
         }
 
+        $parentItems = array_merge(
+            $assembler->getParentItems($doc, $this->settings),
+            $assembler->getSequenceItems($doc, $this->settings)
+        );
+        $hostUrl     = $assembler->getHostUrl($parentItems);
+        $metadataResult = $assembler->getMetadataHtml($doc, $metadata, $this->settings, $hostUrl, $parentItems);
+
         $this->view->assignMultiple([
             'hasDocument'  => true,
             'qid'          => $qid,
-            'metadataHtml' => $assembler->getMetadataHtml($doc, $metadata, $this->settings),
+            'metadataHtml' => $metadataResult['html'],
             'downloads'    => $assembler->getDownloads($doc, $this->settings),
+            'parentItems'  => $assembler->filterEmbeddedRelations($parentItems, $metadataResult['embeddedRelations']),
             'relatedItems' => $assembler->getRelatedItems($doc, $this->settings),
+            'embargoInfo'  => $assembler->getEmbargoInfo($qid),
             'coinsHtml'    => $assembler->getCoinsHtml($metadata),
         ]);
     }
