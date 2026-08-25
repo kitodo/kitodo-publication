@@ -23,6 +23,7 @@ use EWW\Dpf\Security\PreviewToken;
 use EWW\Dpf\Domain\Repository\DocumentRepository;
 use EWW\Dpf\Domain\Workflow\DocumentWorkflow;
 use EWW\Dpf\Helper\DataCiteXml;
+use EWW\Dpf\Services\ElasticSearch\PublicElasticSearch;
 use EWW\Dpf\Services\Identifier\Identifier;
 use EWW\Dpf\Services\Storage\Fedora\ResourceTuple;
 use EWW\Dpf\Services\Transformer\XSLTransformator;
@@ -32,9 +33,11 @@ use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Psr7\Utils;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
+use Throwable;
 use TYPO3\CMS\Core\Error\Http\BadRequestException;
 use TYPO3\CMS\Core\Error\Http\ForbiddenException;
 use TYPO3\CMS\Core\Error\Http\StatusException;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Extbase\Mvc\Controller\ActionController;
 use TYPO3\CMS\Extbase\Mvc\RequestInterface as ExtbaseRequestInterface;
 use TYPO3\CMS\Extbase\Mvc\ResponseInterface as ExtbaseResponseInterface;
@@ -164,12 +167,13 @@ class GetFileController extends ActionController
      */
     public function metsAction(string $qid, string $deliverInactive = ""): void
     {
-        if ($this->isRemote($qid)) {
-            $state = $this->getKitodoPublicationState($this->resourcePathFor($qid));
+        $objectIdentifier = $this->resolveObjectIdentifier($qid);
+        if ($objectIdentifier !== null) {
+            $state = $this->getKitodoPublicationState($this->resourcePathFor($objectIdentifier));
             if (!$this->canProceedWithState($state, $qid, $deliverInactive)) {
                 throw new ForbiddenException(sprintf("Access to requested document %s is not permitted", $qid), 403);
             }
-            $uri = $this->metsUriFor($qid);
+            $uri = $this->metsUriFor($objectIdentifier);
             try {
                 $response = (new Client())->get($uri);
             } catch (GuzzleException $exception) {
@@ -225,14 +229,70 @@ class GetFileController extends ActionController
         $this->response->setContent($xml);
     }
 
-    private function isRemote(string $qid): bool
+    /**
+     * Resolves a request qid to the Fedora objectIdentifier a remote action
+     * must actually use to build request paths against Fedora/the METS
+     * dissemination service. Returns null when the document is local (i.e.
+     * not remote), so a single DB/ES lookup serves both the isRemote check
+     * and the objectIdentifier resolution previously done separately.
+     *
+     * findByIdentifier() already accepts either a process number (e.g.
+     * `UBL-25-667`) or an objectIdentifier (e.g. `qucosa-99227`), but Fedora
+     * containers are only ever keyed by objectIdentifier. For freshly
+     * created UBL documents these two happen to be the same string
+     * (DocumentStorage::ingest() sets objectIdentifier = strtolower(process
+     * number)), which is why passing a process number appeared to work -
+     * but for any migrated document, where the two differ, using the raw
+     * qid as a Fedora path 404s even though the state/embargo checks above
+     * resolve it correctly via the DB.
+     *
+     * @param string $qid Request identifier (process number or objectIdentifier)
+     * @return string|null The Fedora objectIdentifier to use for path building, or null if local
+     */
+    private function resolveObjectIdentifier(string $qid): ?string
     {
         $document = $this->documentRepository->findByIdentifier($qid);
         if ($document !== null) {
-            return !empty($document->getObjectIdentifier());
+            return $document->getObjectIdentifier() ?: null;
         }
-        // Not in DB — fall back: numeric = local UID, anything else = remote Fedora PID
-        return !Identifier::isUid($qid);
+        // Not in DB — migrated documents have no DB row at all, so check the
+        // public ES index before falling back.
+        $resolved = $this->resolveViaPublicIndex($qid);
+        if ($resolved !== null) {
+            return $resolved;
+        }
+        // Not in DB or public index — fall back: numeric = local UID, anything else = remote Fedora PID
+        return Identifier::isUid($qid) ? null : $qid;
+    }
+
+    /**
+     * Resolves a process-number qid to its Fedora objectIdentifier via the
+     * public ES index, for documents that have no local DB row at all
+     * (migrated documents — see resolveObjectIdentifier()'s docblock).
+     * DB-only lookups miss these entirely, which is what let a colliding
+     * local test document win by default (see #processNumber collision
+     * fix, 2026-08-24).
+     *
+     * @return string|null The objectIdentifier, or null if qid isn't a
+     *   process number, nothing matched, or the index is unreachable.
+     */
+    private function resolveViaPublicIndex(string $qid): ?string
+    {
+        if (!Identifier::isProcessNumber($qid)) {
+            return null;
+        }
+        try {
+            $es = GeneralUtility::makeInstance(PublicElasticSearch::class);
+            $result = $es->search([
+                'body' => [
+                    'query' => ['term' => ['process_number' => $qid]],
+                    'size'  => 1,
+                ],
+            ]);
+        } catch (Throwable $e) {
+            return null;
+        }
+        return $result['hits']['hits'][0]['_source']['objectIdentifier'] ?? null;
     }
 
     /**
@@ -298,6 +358,12 @@ class GetFileController extends ActionController
      * Kitodo.Publication workflow. And if not, whether the request carries a
      * valid preview token for this document.
      *
+     * Used by the metadata-only actions (mets, dataCite): these must stay
+     * available under embargo, per #1969/#1985 - the container deliberately
+     * stays REMOTE_STATE_ACTIVE while embargoed so metadata/landing page
+     * remain public, only the file itself is withheld. See
+     * canProceedWithStateForFileDelivery() for the actions that must not.
+     *
      * @param string $state State of a Kitodo.Publication object
      * @param string $qid Document identifier the token must be bound to
      * @param string $givenToken HMAC preview token from the request
@@ -305,8 +371,35 @@ class GetFileController extends ActionController
      */
     private function canProceedWithState(string $state, string $qid, string $givenToken = ''): bool
     {
-        return $state === DocumentWorkflow::REMOTE_STATE_ACTIVE
-            || $this->isValidToken($givenToken, $qid);
+        if ($this->isValidToken($givenToken, $qid)) {
+            return true;
+        }
+        return $state === DocumentWorkflow::REMOTE_STATE_ACTIVE;
+    }
+
+    /**
+     * Same as canProceedWithState(), plus: also reject an ACTIVE document
+     * that is currently under embargo. Used by the actions that actually
+     * deliver the full text file (attachment, zip). Embargo blocks delivery
+     * as long as the Embargo-Enddatum field carries any value at all,
+     * regardless of whether the date itself has already passed (#1985, see
+     * Document::isActiveEmbargo()).
+     *
+     * @param string $state State of a Kitodo.Publication object
+     * @param string $qid Document identifier the token must be bound to
+     * @param string $givenToken HMAC preview token from the request
+     * @return bool True if the state or token allows delivery
+     */
+    private function canProceedWithStateForFileDelivery(string $state, string $qid, string $givenToken = ''): bool
+    {
+        if (!$this->canProceedWithState($state, $qid, $givenToken)) {
+            return false;
+        }
+        if ($this->isValidToken($givenToken, $qid)) {
+            return true;
+        }
+        $document = $this->documentRepository->findByIdentifier($qid);
+        return $document === null || !$document->isActiveEmbargo();
     }
 
     /**
@@ -390,16 +483,17 @@ class GetFileController extends ActionController
      */
     public function zipAction(string $qid): StreamInterface
     {
-        if (!$this->isRemote($qid)) {
+        $objectIdentifier = $this->resolveObjectIdentifier($qid);
+        if ($objectIdentifier === null) {
             throw new Exception("ZIP method not allowed for local documents", 405);
         }
 
-        $state = $this->getKitodoPublicationState($this->resourcePathFor($qid));
-        if (!$this->canProceedWithState($state, $qid)) {
+        $state = $this->getKitodoPublicationState($this->resourcePathFor($objectIdentifier));
+        if (!$this->canProceedWithStateForFileDelivery($state, $qid)) {
             throw new ForbiddenException(sprintf("Access to requested document %s is not permitted", $qid), 403);
         }
 
-        $metsUri = $this->metsUriFor($qid);
+        $metsUri = $this->metsUriFor($objectIdentifier);
         $zipUri = str_replace('$metsUri', rawurlencode($metsUri), $this->zipUriTemplate);
         try {
             $response = (new Client())->get($zipUri);
@@ -429,12 +523,13 @@ class GetFileController extends ActionController
      */
     public function dataCiteAction(string $qid): void
     {
-        if ($this->isRemote($qid)) {
-            $state = $this->getKitodoPublicationState($this->resourcePathFor($qid));
+        $objectIdentifier = $this->resolveObjectIdentifier($qid);
+        if ($objectIdentifier !== null) {
+            $state = $this->getKitodoPublicationState($this->resourcePathFor($objectIdentifier));
             if (!$this->canProceedWithState($state, $qid)) {
                 throw new ForbiddenException(sprintf("Access to requested document %s is not permitted", $qid), 403);
             }
-            $uri = $this->metsUriFor($qid);
+            $uri = $this->metsUriFor($objectIdentifier);
             try {
                 $response = (new Client())->get($uri);
             } catch (GuzzleException $exception) {
@@ -502,12 +597,13 @@ class GetFileController extends ActionController
      */
     public function attachmentAction(string $qid, string $attachment, string $deliverInactive = ""): void
     {
-        if ($this->isRemote($qid)) {
-            $state = $this->getKitodoPublicationState($this->resourcePathFor($qid));
-            if (!$this->canProceedWithState($state, $qid, $deliverInactive)) {
+        $objectIdentifier = $this->resolveObjectIdentifier($qid);
+        if ($objectIdentifier !== null) {
+            $state = $this->getKitodoPublicationState($this->resourcePathFor($objectIdentifier));
+            if (!$this->canProceedWithStateForFileDelivery($state, $qid, $deliverInactive)) {
                 throw new ForbiddenException(sprintf("Access to requested document %s is not permitted", $qid), 403);
             }
-            $resourceUri = $this->resourcePathFor($qid, $attachment);
+            $resourceUri = $this->resourcePathFor($objectIdentifier, $attachment);
             $client = $this->getAuthenticatedFedoraClient();
             try {
                 $response = ($client)->get($resourceUri);
