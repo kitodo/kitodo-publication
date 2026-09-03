@@ -329,6 +329,33 @@ $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixQuelle
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixOtherVersionLocal1Position'] =
     \EWW\Dpf\Updates\FixOtherVersionLocal1PositionUpdate::class;
 
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixHostEditorPositionScope'] =
+    \EWW\Dpf\Updates\FixHostEditorPositionScopeUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddThirdEditorSlotToConferenceQuellenangabe'] =
+    \EWW\Dpf\Updates\AddThirdEditorSlotToConferenceQuellenangabeUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddEditorSlotsToMediaContributionQuellenangabe'] =
+    \EWW\Dpf\Updates\AddEditorSlotsToMediaContributionQuellenangabeUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixSammelbandHostLinkAndFieldOrder'] =
+    \EWW\Dpf\Updates\FixSammelbandHostLinkAndFieldOrderUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfMoveEditorGroupsAboveTitle'] =
+    \EWW\Dpf\Updates\MoveEditorGroupsAboveTitleUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfHideDuplicateMetadataRows'] =
+    \EWW\Dpf\Updates\HideDuplicateMetadataRowsUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfMergeKonferenzbandEditors'] =
+    \EWW\Dpf\Updates\MergeKonferenzbandEditorsUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfRestoreHostSeriesPlaceholderRows'] =
+    \EWW\Dpf\Updates\RestoreHostSeriesPlaceholderRowsUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixAndereAusgabeUrlCopyPaste'] =
+    \EWW\Dpf\Updates\FixAndereAusgabeUrlCopyPasteUpdate::class;
+
 // Public search results vary per request and are never page-cached (plugin runs as USER_INT),
 // so its GET parameters carry no caching risk and don't need a cHash.
 // CacheHashCalculator::isExcludedParameter() does an exact match per key, no wildcards.

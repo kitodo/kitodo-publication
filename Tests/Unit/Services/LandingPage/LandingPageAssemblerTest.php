@@ -406,16 +406,50 @@ XML;
         $assembler = new LandingPageAssembler();
         $urn = 'urn:nbn:de:bsz:15-qucosa2-752899';
 
+        // Two hits sharing the URN, neither an exact single-URN owner nor a
+        // container doctype: genuinely ambiguous, no candidate to prefer.
         $hits = [
             [
                 '_source' => [
-                    'title' => ['Issue'],
+                    'title' => ['Issue A'],
                     'identifier' => ['qucosa-75222', $urn, 'urn:nbn:de:bsz:15-qucosa2-752220'],
+                ],
+            ],
+            [
+                '_source' => [
+                    'title' => ['Issue B'],
+                    'identifier' => ['qucosa-75223', $urn, 'urn:nbn:de:bsz:15-qucosa2-752230'],
                 ],
             ],
         ];
 
         $this->assertSame('', $assembler->pickOwnTitleFromSearchHits($hits, $urn));
+    }
+
+    /**
+     * Reproduces qucosa-11225's "Vorgänger" link (#2041): the predecessor
+     * (qucosa-11116, doctype "issue") carries two URNs itself - its own plus
+     * one inherited from its own host relation - so it matches neither the
+     * urn-count-1 rule nor the container-doctype fallback. But the ES search
+     * for this URN returns exactly one hit, so there's no ambiguity to
+     * resolve: it must be the target.
+     */
+    public function testPickOwnTitleFromSearchHitsReturnsSoleHitsTitleWithNoDisambiguationNeeded()
+    {
+        $assembler = new LandingPageAssembler();
+        $urn = 'urn:nbn:de:bsz:15-qucosa-64507';
+
+        $hits = [
+            [
+                '_source' => [
+                    'title' => ['GAIR-Mitteilungen'],
+                    'identifier' => ['qucosa-11116', 'UBL-MIG-11116', 'urn:nbn:de:bsz:15-qucosa-154766', $urn],
+                    'doctype' => 'issue',
+                ],
+            ],
+        ];
+
+        $this->assertSame('GAIR-Mitteilungen', $assembler->pickOwnTitleFromSearchHits($hits, $urn));
     }
 
     /**
@@ -582,11 +616,12 @@ XML;
     /**
      * resolveEmbeddableParentItems() must only pre-embed 'host' for the
      * doctypes whose Quellenangabe wrap row actually consumes {field:host_url}
-     * (article, in_proceeding — EmbedHostLinkInQuellenangabeUpdate). Every
-     * other doctype's host relatedItem is not consumed by any wrap row, so
-     * it must still come back as a splice candidate — reproduces a bug where
-     * doctype was dropped from the guard and e.g. contained_work's host link
-     * was silently discarded (not spliced, not in prose, filtered from the
+     * (article, in_proceeding, contained_work — EmbedHostLinkInQuellenangabeUpdate
+     * / FixSammelbandHostLinkAndFieldOrderUpdate, #2040 item 5). Every other
+     * doctype's host relatedItem is not consumed by any wrap row, so it must
+     * still come back as a splice candidate — reproduces a bug where doctype
+     * was dropped from the guard and e.g. a monograph's host link was
+     * silently discarded (not spliced, not in prose, filtered from the
      * bottom block).
      */
     public function testResolveEmbeddableParentItemsEmbedsHostOnlyForWrapConsumingDoctypes()
@@ -603,6 +638,11 @@ XML;
         $this->assertTrue($embedded['host']);
 
         $metadata['type'] = ['contained_work'];
+        [$hostItem, , $embedded] = $method->invoke($assembler, $parentItems, 'https://example.org/host', $metadata);
+        $this->assertNull($hostItem);
+        $this->assertTrue($embedded['host']);
+
+        $metadata['type'] = ['monograph'];
         [$hostItem, , $embedded] = $method->invoke($assembler, $parentItems, 'https://example.org/host', $metadata);
         $this->assertSame($parentItems[0], $hostItem);
         $this->assertFalse($embedded['host']);
@@ -626,5 +666,63 @@ XML;
             ['type' => ['article'], 'original_title' => ['']]
         );
         $this->assertSame($parentItems[0], $hostItem);
+    }
+
+    /**
+     * #2041: qucosa-11116's own METS (the "Vorgänger" target for
+     * qucosa-11225) carries its issue designation as a top-level mods:part,
+     * not inside any relatedItem.
+     */
+    public function testExtractIssueDesignationReadsTopLevelPart()
+    {
+        $assembler = new LandingPageAssembler();
+        $mets = $this->metsFixture(
+            '<mods:part type="issue"><mods:detail><mods:number>2.2010</mods:number></mods:detail></mods:part>'
+        );
+
+        $this->assertSame('2.2010', $assembler->extractIssueDesignation($mets));
+    }
+
+    public function testExtractIssueDesignationReturnsEmptyWhenAbsent()
+    {
+        $assembler = new LandingPageAssembler();
+        $mets = $this->metsFixture('');
+
+        $this->assertSame('', $assembler->extractIssueDesignation($mets));
+    }
+
+    /**
+     * A mods:part[@type="issue"] nested inside a relatedItem (e.g. the
+     * current document's own host relation) must not be picked up - only
+     * the target document's own top-level designation is wanted.
+     */
+    public function testExtractIssueDesignationIgnoresPartNestedInRelatedItem()
+    {
+        $assembler = new LandingPageAssembler();
+        $mets = $this->metsFixture(
+            '<mods:relatedItem type="host">'
+            . '<mods:part type="issue"><mods:detail><mods:number>5,1 (2025)</mods:number></mods:detail></mods:part>'
+            . '</mods:relatedItem>'
+        );
+
+        $this->assertSame('', $assembler->extractIssueDesignation($mets));
+    }
+
+    /**
+     * Builds a minimal namespaced METS root wrapping the given mods:mods
+     * inner content, matching what MetsDocument::getInstance() leaves on
+     * ->mets (namespaces registered, mods:mods reachable via //mods:mods).
+     */
+    private function metsFixture(string $modsInner): \SimpleXMLElement
+    {
+        $xml = new \SimpleXMLElement(
+            '<mets:mets xmlns:mets="http://www.loc.gov/METS/" xmlns:mods="http://www.loc.gov/mods/v3">'
+            . '<mets:dmdSec><mets:mdWrap><mets:xmlData>'
+            . '<mods:mods>' . $modsInner . '</mods:mods>'
+            . '</mets:xmlData></mets:mdWrap></mets:dmdSec>'
+            . '</mets:mets>'
+        );
+        MetsDocument::registerNamespaces($xml);
+        return $xml;
     }
 }
