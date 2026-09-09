@@ -144,6 +144,106 @@ XML;
     }
 
     /**
+     * #2047: an incomplete embargo date (e.g. bare year "2031") must not be
+     * fed to strtotime() for the future/past decision - strtotime("2031")
+     * silently misparses it as a time-of-day (20:31 today), not a year,
+     * making isEmbargoed flip on/off depending on when the page happens to
+     * render. A clean "yyyy-mm-dd"/"yyyy-mm" date still drives the normal
+     * future/past gate; anything else is treated as still-embargoed (status
+     * shown, no end date) since we genuinely don't know.
+     */
+    private function stubEmbargoDate(?string $embargoDate, array $collections = []): void
+    {
+        $es = $this->createMock(\EWW\Dpf\Services\ElasticSearch\PublicElasticSearch::class);
+        $document = $embargoDate === null
+            ? []
+            : ['_source' => ['embargoDate' => $embargoDate, 'collections' => $collections]];
+        $es->method('getDocument')->willReturn($document);
+        \TYPO3\CMS\Core\Utility\GeneralUtility::addInstance(
+            \EWW\Dpf\Services\ElasticSearch\PublicElasticSearch::class,
+            $es
+        );
+    }
+
+    public function testGetPublicIndexInfoShowsStatusWithoutDateWhenDateIsIncomplete()
+    {
+        $this->stubEmbargoDate('2031');
+        $assembler = new LandingPageAssembler();
+
+        $info = $assembler->getPublicIndexInfo('ubl-26-5064');
+
+        $this->assertTrue($info['isEmbargoed']);
+        $this->assertSame('', $info['embargoDate']);
+    }
+
+    public function testGetPublicIndexInfoShowsFormattedDateWhenDateIsCleanAndFuture()
+    {
+        $this->stubEmbargoDate(date('Y-m-d', strtotime('+5 years')));
+        $assembler = new LandingPageAssembler();
+
+        $info = $assembler->getPublicIndexInfo('ubl-26-5064');
+
+        $this->assertTrue($info['isEmbargoed']);
+        $this->assertNotSame('', $info['embargoDate']);
+    }
+
+    public function testGetPublicIndexInfoHidesStatusWhenCleanDateIsPast()
+    {
+        $this->stubEmbargoDate('2000-01-01');
+        $assembler = new LandingPageAssembler();
+
+        $info = $assembler->getPublicIndexInfo('ubl-26-5064');
+
+        $this->assertFalse($info['isEmbargoed']);
+    }
+
+    public function testGetPublicIndexInfoHidesStatusWhenDateIsEmpty()
+    {
+        $this->stubEmbargoDate('');
+        $assembler = new LandingPageAssembler();
+
+        $info = $assembler->getPublicIndexInfo('ubl-26-5064');
+
+        $this->assertFalse($info['isEmbargoed']);
+    }
+
+    /**
+     * #2047: "collections" is populated by PublicDocumentMapper straight
+     * from the METS built for the current publish request - no Fedora
+     * RELS-EXT round trip, no indexing-order race (confirmed via recon).
+     */
+    public function testGetPublicIndexInfoDetectsSecondaryPublication()
+    {
+        $this->stubEmbargoDate('', ['fulltext', 'secondary']);
+        $assembler = new LandingPageAssembler();
+
+        $info = $assembler->getPublicIndexInfo('ubl-26-5064');
+
+        $this->assertTrue($info['isSecondaryPublication']);
+    }
+
+    public function testGetPublicIndexInfoIsNotSecondaryPublicationWhenCollectionAbsent()
+    {
+        $this->stubEmbargoDate('', ['fulltext']);
+        $assembler = new LandingPageAssembler();
+
+        $info = $assembler->getPublicIndexInfo('ubl-26-5064');
+
+        $this->assertFalse($info['isSecondaryPublication']);
+    }
+
+    public function testGetPublicIndexInfoCombinesEmbargoAndSecondaryPublicationFromOneLookup()
+    {
+        $this->stubEmbargoDate(date('Y-m-d', strtotime('+5 years')), ['secondary']);
+        $assembler = new LandingPageAssembler();
+
+        $info = $assembler->getPublicIndexInfo('ubl-26-5064');
+
+        $this->assertTrue($info['isEmbargoed']);
+        $this->assertTrue($info['isSecondaryPublication']);
+    }
+
+    /**
      * #2039/#2046: Vorgänger/Nachfolger are a sequence relation, not a
      * parent/container one - getParentItems() must not pick them up, and
      * getSequenceItems() must, with the correct German labels.
@@ -611,6 +711,79 @@ XML;
         $this->assertStringNotContainsString('<script>', $html);
         $this->assertStringContainsString('&lt;script&gt;', $html);
         $this->assertStringContainsString('https://example.org/?a=1&amp;b=2', $html);
+    }
+
+    /**
+     * #2047 (UBL-26-5088): the target's volume/Bandzählung must render inline
+     * after the title, and any given $detailLines must be appended after the
+     * title <dd>, matching the ticket's "Soll" shape.
+     */
+    public function testRenderEmbeddedParentItemRowAppendsVolumeAndDetailLines()
+    {
+        $assembler = new LandingPageAssembler();
+        $method = new \ReflectionMethod(LandingPageAssembler::class, 'renderEmbeddedParentItemRow');
+        $method->setAccessible(true);
+
+        $html = $method->invoke(
+            $assembler,
+            [
+                'relationLabel' => 'Erschienen in',
+                'title' => 'Überordnung Titel',
+                'url' => 'https://nbn-resolving.de/Überordnung',
+                'volume' => 'Überordnung Band',
+            ],
+            '<dd>ÜberordnungBemerkung 1</dd><dd>DOI:&nbsp;Überordnung DOI</dd>'
+        );
+
+        $this->assertSame(
+            '<dt>Erschienen in</dt>'
+                . '<dd><a href="https://nbn-resolving.de/Überordnung">Überordnung Titel</a>, Überordnung Band</dd>'
+                . '<dd>ÜberordnungBemerkung 1</dd><dd>DOI:&nbsp;Überordnung DOI</dd>',
+            $html
+        );
+    }
+
+    /**
+     * relationDetailLines() (#2047, UBL-26-5088) must render "note" unprefixed
+     * but every other sub-field prefixed with its label, skip empty/missing
+     * values, and read repeatable fields (multiple URLs) as one <dd> each -
+     * matching the ticket's "Soll" example verbatim.
+     */
+    public function testRelationDetailLinesRendersNoteUnprefixedAndOthersLabelled()
+    {
+        $assembler = new LandingPageAssembler();
+        $method = new \ReflectionMethod(LandingPageAssembler::class, 'relationDetailLines');
+        $method->setAccessible(true);
+
+        $metadata = [
+            'multivolume_note' => ['ÜberordnungBemerkung 1', 'ÜberordnungBemerkung 2'],
+            'multivolume_url' => ['Überordnung URL 1', 'Überordnung URL 2'],
+            'multivolume_doi' => ['Überordnung DOI'],
+            'multivolume_handle' => ['Überordnung Handle'],
+            'multivolume_isbn' => ['Überordnung ISBN'],
+            'multivolume_issn' => ['Überordnung ISSN'],
+            'multivolume_zdb' => ['Überordnung ZDB'],
+        ];
+
+        $this->assertSame(
+            '<dd>ÜberordnungBemerkung 1</dd><dd>ÜberordnungBemerkung 2</dd>'
+                . '<dd>URL:&nbsp;Überordnung URL 1</dd><dd>URL:&nbsp;Überordnung URL 2</dd>'
+                . '<dd>DOI:&nbsp;Überordnung DOI</dd>'
+                . '<dd>Handle:&nbsp;Überordnung Handle</dd>'
+                . '<dd>ISBN:&nbsp;Überordnung ISBN</dd>'
+                . '<dd>ISSN:&nbsp;Überordnung ISSN</dd>'
+                . '<dd>ZDB-ID:&nbsp;Überordnung ZDB</dd>',
+            $method->invoke($assembler, $metadata, 'multivolume_')
+        );
+    }
+
+    public function testRelationDetailLinesReturnsEmptyStringWhenNoFieldsPresent()
+    {
+        $assembler = new LandingPageAssembler();
+        $method = new \ReflectionMethod(LandingPageAssembler::class, 'relationDetailLines');
+        $method->setAccessible(true);
+
+        $this->assertSame('', $method->invoke($assembler, [], 'series_'));
     }
 
     /**

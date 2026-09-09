@@ -29,6 +29,14 @@ use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
  * dpf_metatags) but operates on a pre-loaded MetsDocument instead of
  * loading it per-plugin. Call getTitleData() once in the controller and
  * pass the result to the methods that need it.
+ *
+ * #2047's embargo-date fix tips this class a few lines over PHPMD's 1000
+ * LOC threshold; it was already at the ceiling before this change.
+ * Splitting it (e.g. one assembler per legacy-PI-plugin area, matching the
+ * docblock above) is a real fix but out of scope for a bug fix - own
+ * follow-up.
+ *
+ * @SuppressWarnings("PHPMD.ExcessiveClassLength")
  */
 class LandingPageAssembler
 {
@@ -42,7 +50,7 @@ class LandingPageAssembler
      * AFFECTED_INDEX_NAMES (original0000000000=article, original_in_proceeding0000000=in_proceeding)
      * and FixSammelbandHostLinkAndFieldOrderUpdate (original_in_book=contained_work, #2040 item 5).
      */
-    private const DOCTYPES_WITH_EMBEDDED_HOST_LINK = ['article', 'in_proceeding', 'contained_work'];
+    private const DOCTYPES_WITH_EMBEDDED_HOST_LINK = ['article', 'in_proceeding', 'contained_work', 'preprint'];
 
     /**
      * index_name of the dead "Erschienen in" placeholder rows (empty xpath,
@@ -63,6 +71,42 @@ class LandingPageAssembler
 
     /** index_name of the dead "Schriftenreihe" placeholder row (empty xpath). */
     private const SERIES_PLACEHOLDER_INDEX_NAME = 'series0';
+
+    /**
+     * #2047 (UBL-26-5088): sub-field suffix => display label, or null for the
+     * one field (note) that's shown unprefixed. Same shape for both the host
+     * ("multivolume_*") and series ("series_*") relatedItem, so one field list
+     * drives both — see relationDetailLines(). Order matches the ticket's
+     * "Soll" example and AddRelationDetailFieldsUpdate's own field order.
+     */
+    private const RELATION_DETAIL_FIELDS = [
+        'note'   => null,
+        'url'    => 'URL',
+        'doi'    => 'DOI',
+        'handle' => 'Handle',
+        'isbn'   => 'ISBN',
+        'issn'   => 'ISSN',
+        'zdb'    => 'ZDB-ID',
+    ];
+
+    /**
+     * Second-look identifier fields for a person's mods:name node (#2047,
+     * UBL-26-5007): label => xpath relative to that name node. Order is
+     * display order in the title="" tooltip.
+     */
+    private const PERSON_TOOLTIP_FIELDS = [
+        'Institutionszugehörigkeit' => 'mods:affiliation',
+        'ORCID' => 'mods:nameIdentifier[@type="ORCID"]',
+        'ResearcherID' => 'mods:nameIdentifier[@type="ResearcherID"]',
+        'GND-ID' => 'mods:nameIdentifier[@type="gnd"]',
+        'Scopus Author ID' => 'mods:nameIdentifier[@type="ScopusAuthorID"]',
+    ];
+
+    /** Same as PERSON_TOOLTIP_FIELDS, for an institution's mods:name node. */
+    private const INSTITUTION_TOOLTIP_FIELDS = [
+        'GND-ID' => 'mods:nameIdentifier[@type="gnd"]',
+        'ROR-ID' => 'mods:nameIdentifier[@type="ROR"]',
+    ];
 
     /**
      * Render the metadata <dl> block — mirrors Metadata::printMetadata().
@@ -124,10 +168,30 @@ class LandingPageAssembler
             }
         }
 
+        // #2040 item 5: some doctypes' host relatedItem carries no titleInfo in this
+        // document's own METS - the title lives only on the target record and is
+        // resolved via ES by getParentItems()/extractRelatedItems(). Fall back to that
+        // already-resolved title so the Quellenangabe prose row's {field:original_title}
+        // link text isn't left empty (and hostAlreadyInProse below can trigger correctly).
+        if (empty($metadata['original_title'][0] ?? null)) {
+            $resolvedHostItem = $this->firstByRelation($parentItems, 'host');
+            if ($resolvedHostItem !== null && !empty($resolvedHostItem['title'])) {
+                $metadata['original_title'] = [$resolvedHostItem['title']];
+            }
+        }
+
+        $institutionTooltips = $this->injectNameIdentifierTooltips($doc, $metadata);
+
         // Load metadata values into cObj data for stdWrap field references
         foreach ($metadata as $indexName => $value) {
             if (is_array($value)) {
                 $value = self::joinValues($value, $separator);
+            }
+            // #2050: document_type (mods:genre) is hidden=1 and spliced into the
+            // Publikationstyp pill via {field:document_type}, bypassing
+            // parseFieldValue()/translateValue() entirely - translate it here instead.
+            if ($indexName === 'document_type' && $value !== '') {
+                $value = $this->translateValue($indexName, (string)$value, $settings);
             }
             $cObj->data[$indexName] = $value;
         }
@@ -137,11 +201,14 @@ class LandingPageAssembler
         $local = $metadata;
 
         [$hostItem, $seriesItem, $embedded] = $this->resolveEmbeddableParentItems($parentItems, $hostUrl, $metadata);
+        $hostDetailLines   = $this->relationDetailLines($metadata, 'multivolume_');
+        $seriesDetailLines = $this->relationDetailLines($metadata, 'series_');
 
         $inner = '';
         foreach ($metaList as $indexName => $metaConf) {
             $fieldwrap   = $this->parseTS($metaConf['wrap']);
-            $parsedValue = $this->parseFieldValue($cObj, $local, $indexName, $fieldwrap, $settings);
+            $tooltips    = $institutionTooltips[$indexName] ?? [];
+            $parsedValue = $this->parseFieldValue($cObj, $local, $indexName, $fieldwrap, $settings, $tooltips);
 
             if (!empty($parsedValue)) {
                 $field  = $cObj->stdWrap(htmlspecialchars($metaConf['label']), $fieldwrap['key.'] ?? []);
@@ -152,19 +219,26 @@ class LandingPageAssembler
                 && !$embedded['host']
                 && in_array($indexName, self::HOST_PLACEHOLDER_INDEX_NAMES, true)
             ) {
-                $inner .= $this->renderEmbeddedParentItemRow($hostItem);
+                $inner .= $this->renderEmbeddedParentItemRow($hostItem, $hostDetailLines);
                 $embedded['host'] = true;
             } elseif (
                 $seriesItem !== null
                 && !$embedded['series']
                 && $indexName === self::SERIES_PLACEHOLDER_INDEX_NAME
             ) {
-                $inner .= $this->renderEmbeddedParentItemRow($seriesItem);
+                $inner .= $this->renderEmbeddedParentItemRow($seriesItem, $seriesDetailLines);
                 $embedded['series'] = true;
             }
         }
 
-        [$inner, $embedded] = $this->appendUnplacedParentItems($inner, $hostItem, $seriesItem, $embedded);
+        [$inner, $embedded] = $this->appendUnplacedParentItems(
+            $inner,
+            $hostItem,
+            $seriesItem,
+            $embedded,
+            $hostDetailLines,
+            $seriesDetailLines
+        );
 
         $html = '<div class="tx-dpf-metadata tx-dlf-metadata"><div><dl>' . $inner . '</dl></div></div>';
         return ['html' => $html, 'embeddedRelations' => $embedded];
@@ -178,33 +252,50 @@ class LandingPageAssembler
      * @param array $local metadata values, consumed via array_shift as repeatable fields are read
      * @param array $fieldwrap parsed TypoScript for this field (key./value./all.)
      * @param array $settings Extbase settings, needed by translateValue()
+     * @param string[] $tooltips per-position title="" text (#2047), consumed alongside $local
      */
     private function parseFieldValue(
         ContentObjectRenderer $cObj,
         array &$local,
         string $indexName,
         array $fieldwrap,
-        array $settings
+        array $settings,
+        array $tooltips = []
     ): string {
         $parsedValue = '';
         do {
             // Mirrors PI plugin: @array_shift on potentially non-array key (e.g. 'authors'
             // has no XPath rule; value comes from cObj->data via value.override.insertData)
-            $value = is_array($local[$indexName] ?? null) ? array_shift($local[$indexName]) : null;
+            $value   = is_array($local[$indexName] ?? null) ? array_shift($local[$indexName]) : null;
+            $tooltip = array_shift($tooltips);
             if ($indexName === 'title') {
                 $value = !empty($value) ? htmlspecialchars((string)$value) : '';
-            } elseif (in_array($indexName, ['owner', 'type', 'collection', 'language'], true) && !empty($value)) {
+            } elseif (in_array($indexName, ['owner', 'type', 'collection', 'language', 'peer_review'], true) && !empty($value)) {
                 $value = htmlspecialchars($this->translateValue($indexName, (string)$value, $settings));
             } elseif (!empty($value)) {
                 $value = htmlspecialchars((string)$value);
             }
-            $value = $cObj->stdWrap($value ?? '', $fieldwrap['value.'] ?? []);
+            $value = $this->wrapWithTooltip((string)$value, $tooltip);
+            $value = $cObj->stdWrap($value, $fieldwrap['value.'] ?? []);
             if (!empty($value)) {
                 $parsedValue .= $value;
             }
         } while (!empty($local[$indexName]));
 
         return $parsedValue;
+    }
+
+    /**
+     * #2047: wraps an already-escaped field value in a title="" tooltip span, or returns it
+     * unchanged when there's nothing to show (no value, or no tooltip for this position).
+     */
+    private function wrapWithTooltip(string $value, ?string $tooltip): string
+    {
+        if (empty($value) || empty($tooltip)) {
+            return $value;
+        }
+
+        return '<span title="' . $tooltip . '">' . $value . '</span>';
     }
 
     /**
@@ -238,17 +329,50 @@ class LandingPageAssembler
      *
      * @return array{0: string, 1: array{host: bool, series: bool}}
      */
-    private function appendUnplacedParentItems(string $inner, ?array $hostItem, ?array $seriesItem, array $embedded): array
-    {
+    private function appendUnplacedParentItems(
+        string $inner,
+        ?array $hostItem,
+        ?array $seriesItem,
+        array $embedded,
+        string $hostDetailLines = '',
+        string $seriesDetailLines = ''
+    ): array {
         if ($hostItem !== null && !$embedded['host']) {
-            $inner .= $this->renderEmbeddedParentItemRow($hostItem);
+            $inner .= $this->renderEmbeddedParentItemRow($hostItem, $hostDetailLines);
             $embedded['host'] = true;
         }
         if ($seriesItem !== null && !$embedded['series']) {
-            $inner .= $this->renderEmbeddedParentItemRow($seriesItem);
+            $inner .= $this->renderEmbeddedParentItemRow($seriesItem, $seriesDetailLines);
             $embedded['series'] = true;
         }
         return [$inner, $embedded];
+    }
+
+    /**
+     * #2047 (UBL-26-5088): renders the Bemerkung/URL/DOI/Handle/ISBN/ISSN/
+     * ZDB-ID sub-fields of a host or series relatedItem as extra <dd> lines,
+     * so renderEmbeddedParentItemRow() can merge them into the same
+     * "Erschienen in"/"Schriftenreihe" block instead of each living in its
+     * own standalone tx_dpf_metadata row (AddRelationDetailFieldsUpdate).
+     * Those standalone rows stay hidden=1 (HideRelationDetailStandaloneRowsUpdate)
+     * so they keep feeding $metadata without also rendering their own <dt>.
+     *
+     * @param array $metadata return value of MetsDocument::getTitleData()
+     * @param string $prefix 'multivolume_' (host) or 'series_' (series)
+     */
+    private function relationDetailLines(array $metadata, string $prefix): string
+    {
+        $lines = '';
+        foreach (self::RELATION_DETAIL_FIELDS as $suffix => $label) {
+            foreach ((array)($metadata[$prefix . $suffix] ?? []) as $value) {
+                if ($value === '' || $value === null) {
+                    continue;
+                }
+                $text   = htmlspecialchars((string)$value);
+                $lines .= '<dd>' . ($label !== null ? $label . ':&nbsp;' : '') . $text . '</dd>';
+            }
+        }
+        return $lines;
     }
 
     /**
@@ -269,9 +393,16 @@ class LandingPageAssembler
      * standalone parent-link partial (Show.html) used to produce, so embedding it
      * into the metadata <dl> is visually identical to the block it replaces.
      *
-     * @param array $item one entry from getParentItems() (keys: title, url, relationLabel)
+     * #2047 (UBL-26-5088): also appends the target's volume/Bandzählung
+     * inline after the title (ticket's "Soll": "Titel, Band") and, when
+     * $detailLines is given, the relatedItem's Bemerkung/URL/DOI/Handle/
+     * ISBN/ISSN/ZDB-ID as further <dd> lines in the same block — see
+     * relationDetailLines().
+     *
+     * @param array $item one entry from getParentItems() (keys: title, url, relationLabel, volume)
+     * @param string $detailLines pre-rendered <dd> lines from relationDetailLines(), or ''
      */
-    private function renderEmbeddedParentItemRow(array $item): string
+    private function renderEmbeddedParentItemRow(array $item, string $detailLines = ''): string
     {
         $label = htmlspecialchars($item['relationLabel']);
         $title = htmlspecialchars($item['title']);
@@ -279,7 +410,10 @@ class LandingPageAssembler
         if (!empty($item['url'])) {
             $value = '<a href="' . htmlspecialchars($item['url']) . '">' . $title . '</a>';
         }
-        return '<dt>' . $label . '</dt><dd>' . $value . '</dd>';
+        if (!empty($item['volume'])) {
+            $value .= ', ' . htmlspecialchars((string)$item['volume']);
+        }
+        return '<dt>' . $label . '</dt><dd>' . $value . '</dd>' . $detailLines;
     }
 
     /**
@@ -464,6 +598,7 @@ class LandingPageAssembler
                 'type'          => $item['type'],
                 'relation'      => $item['relation'],
                 'relationLabel' => $this->relationLabel($item['relation']),
+                'volume'        => $item['volume'],
             ];
         }
 
@@ -479,8 +614,13 @@ class LandingPageAssembler
     private function buildRelatedItemUrl(ContentObjectRenderer $cObj, array $item, int $landingPage): ?string
     {
         if ($item['type'] === 'local') {
+            // No 'useCacheHash' key here: it's not a real typoLink_URL() config
+            // option in this TYPO3 version (only ever internally overwritten from
+            // the current request's own cHash, never settable by a caller - see
+            // ContentObjectRenderer::typoLink()). The actual fix for the
+            // Vorgänger/Nachfolger link's cHash (#2046) is
+            // tx_dpf_landingpage[qid]'s cacheHash.excludedParameters entry below.
             return $cObj->typoLink_URL([
-                'useCacheHash'     => 1,
                 'parameter'        => $landingPage,
                 'additionalParams' => '&tx_dpf_landingpage[qid]=' . rawurlencode(strtolower($item['docId'])),
                 'forceAbsoluteUrl' => true,
@@ -699,6 +839,83 @@ class LandingPageAssembler
     {
         $result = $node->xpath($xpath);
         return !empty($result) ? (string)$result[0] : '';
+    }
+
+    /**
+     * #2047 (UBL-26-5007): affiliation/ORCID/ResearcherID/GND-ID/Scopus Author ID (person) and
+     * GND-ID/ROR-ID (institution) should be visible on second look, not inline - a native title=""
+     * tooltip on the name. mods:nameIdentifier/mods:affiliation nest inside each mods:name node, so
+     * they're correlated per-position, not a flat field. Personal roles (author/publisher) render
+     * via a numbered value.override chain in their wrap - writes positions 1-3 into $metadata as
+     * authorIds1../publisherIds1.. pseudo-fields, matching this codebase's existing slot-depth
+     * convention. Institution roles (corporation_author/_editor) render via parseFieldValue()'s
+     * plain array_shift loop instead, so their tooltips are returned for the caller to shift in
+     * directly there (all positions, not capped at 3).
+     *
+     * @param array $metadata mutated in place with the authorIds1../publisherIds1.. pseudo-fields
+     * @return array{corporation_author: string[], corporation_editor: string[]}
+     */
+    private function injectNameIdentifierTooltips(MetsDocument $doc, array &$metadata): array
+    {
+        // //mods:mods/mods:name (direct children of the mods root) - not .//mods:name, which would
+        // also match names nested under mods:relatedItem (a Quellenangabe's own author/editor), a
+        // different role entirely with its own original_author/original_publisher rows.
+        foreach ([
+            'authorIds' => ['//mods:mods/mods:name[@type="personal"][mods:role/mods:roleTerm="aut"]', self::PERSON_TOOLTIP_FIELDS, 3],
+            'publisherIds' => ['//mods:mods/mods:name[@type="personal"][mods:role/mods:roleTerm="edt"]', self::PERSON_TOOLTIP_FIELDS, 3],
+        ] as $fieldPrefix => [$nameXpath, $tooltipFields, $limit]) {
+            foreach ($this->buildNameIdentifierTooltips($doc, $nameXpath, $tooltipFields, $limit) as $i => $tooltip) {
+                $metadata[$fieldPrefix . ($i + 1)] = [$tooltip];
+            }
+        }
+
+        return [
+            'corporation_author' => $this->buildNameIdentifierTooltips(
+                $doc,
+                '//mods:mods/mods:name[@type="corporate"][mods:role/mods:roleTerm="aut"]',
+                self::INSTITUTION_TOOLTIP_FIELDS
+            ),
+            'corporation_editor' => $this->buildNameIdentifierTooltips(
+                $doc,
+                '//mods:mods/mods:name[@type="corporate"][mods:role/mods:roleTerm="edt"]',
+                self::INSTITUTION_TOOLTIP_FIELDS
+            ),
+        ];
+    }
+
+    /**
+     * Builds one title="" tooltip string per mods:name node matched by
+     * $nameXpath, from that node's own nested fields (#2047) - affiliation
+     * and nameIdentifiers sit inside each mods:name, correlated per person/
+     * institution, not a flat list. Empty for a position with no such data.
+     *
+     * @param MetsDocument $doc
+     * @param string $nameXpath selects the ordered mods:name nodes for one role
+     * @param array $fields label => xpath relative to each name node (PERSON_TOOLTIP_FIELDS / INSTITUTION_TOOLTIP_FIELDS)
+     * @param int $limit max positions to build (institution roles: unbounded)
+     * @return string[] 0-indexed, in document order; htmlspecialchars'd for use in a title attribute
+     */
+    private function buildNameIdentifierTooltips(MetsDocument $doc, string $nameXpath, array $fields, int $limit = PHP_INT_MAX): array
+    {
+        $nodes = $doc->mets->xpath($nameXpath);
+        if (!is_array($nodes)) {
+            return [];
+        }
+
+        $tooltips = [];
+        foreach (array_slice($nodes, 0, $limit) as $node) {
+            $node->registerXPathNamespace('mods', 'http://www.loc.gov/mods/v3');
+            $parts = [];
+            foreach ($fields as $label => $relativeXpath) {
+                $value = $this->firstXPathValue($node, $relativeXpath);
+                if ($value !== '') {
+                    $parts[] = $label . ': ' . $value;
+                }
+            }
+            $tooltips[] = !empty($parts) ? htmlspecialchars(implode('; ', $parts), ENT_QUOTES) : '';
+        }
+
+        return $tooltips;
     }
 
     /**
@@ -924,35 +1141,55 @@ class LandingPageAssembler
     }
 
     /**
-     * Looks up embargo status for the current document in the public search
-     * index (#1985/#2039 display piece only - the actual download block is
-     * enforced separately at publish time via Document::publicXml(), not
-     * here). No METS/MODS element carries embargo info, so this can't be
-     * read from $doc like other fields. Never throws; a lookup failure or a
-     * past/absent embargo date both render nothing.
+     * Looks up embargo status and Kollektion/Zweitveröffentlichung membership
+     * for the current document in one shared public-index lookup (#1985/
+     * #2039/#2047 - both are display pieces only, read from the same
+     * already-published document, same host as this request). #2047: an
+     * incomplete embargo date (e.g. bare year "2031") skips the future/past
+     * check - strtotime("2031") misparses it as a time-of-day, not a year -
+     * and is treated as still-embargoed with no end date shown, since we
+     * don't actually know.
      *
-     * @return array{isEmbargoed: bool, embargoDate: string} embargoDate is
-     *   '' when not currently embargoed.
+     * "collections" is populated by PublicDocumentMapper straight from the
+     * METS built for the current publish request (see
+     * InternalFormat::getCollections()) - not from Fedora RELS-EXT, so there
+     * is no indexing-order race to worry about (#2047 recon).
+     *
+     * @return array{isEmbargoed: bool, embargoDate: string, isSecondaryPublication: bool}
      */
-    public function getEmbargoInfo(string $qid): array
+    public function getPublicIndexInfo(string $qid): array
     {
-        $notEmbargoed = ['isEmbargoed' => false, 'embargoDate' => ''];
+        $none = ['isEmbargoed' => false, 'embargoDate' => '', 'isSecondaryPublication' => false];
 
         try {
             $index = GeneralUtility::makeInstance(\EWW\Dpf\Services\ElasticSearch\PublicElasticSearch::class);
             $document = $index->getDocument(strtolower($qid));
             $embargoDate = (string)($document['_source']['embargoDate'] ?? '');
+            $collections = (array)($document['_source']['collections'] ?? []);
         } catch (\Throwable $e) {
-            return $notEmbargoed;
+            return $none;
+        }
+
+        $isSecondaryPublication = in_array('secondary', $collections, true);
+
+        if ($embargoDate === '') {
+            $none['isSecondaryPublication'] = $isSecondaryPublication;
+            return $none;
+        }
+
+        if (!$this->isCleanDate($embargoDate)) {
+            return ['isEmbargoed' => true, 'embargoDate' => '', 'isSecondaryPublication' => $isSecondaryPublication];
         }
 
         if (!$this->isFutureDate($embargoDate)) {
-            return $notEmbargoed;
+            $none['isSecondaryPublication'] = $isSecondaryPublication;
+            return $none;
         }
 
         return [
             'isEmbargoed' => true,
             'embargoDate' => $this->safelyFormatDate('d.m.Y', $embargoDate),
+            'isSecondaryPublication' => $isSecondaryPublication,
         ];
     }
 
@@ -966,6 +1203,15 @@ class LandingPageAssembler
         }
         $timestamp = strtotime($date);
         return $timestamp !== false && $timestamp > time();
+    }
+
+    /**
+     * "yyyy-mm-dd" or "yyyy-mm" only - strtotime() doesn't treat a bare
+     * year as one, so anything else can't drive the future/past decision.
+     */
+    private function isCleanDate(string $date): bool
+    {
+        return (bool)preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $date);
     }
 
     /**

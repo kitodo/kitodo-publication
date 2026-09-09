@@ -356,6 +356,63 @@ $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfRestoreHo
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixAndereAusgabeUrlCopyPaste'] =
     \EWW\Dpf\Updates\FixAndereAusgabeUrlCopyPasteUpdate::class;
 
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddBlogSourceCitationRow'] =
+    \EWW\Dpf\Updates\AddBlogSourceCitationRowUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddInstitutionAuthorContributorRoles'] =
+    \EWW\Dpf\Updates\AddInstitutionAuthorContributorRolesUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddMissingIdentifierRows'] =
+    \EWW\Dpf\Updates\AddMissingIdentifierRowsUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixPeerReviewFieldConfig'] =
+    \EWW\Dpf\Updates\FixPeerReviewFieldConfigUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddMissingLanguageRows'] =
+    \EWW\Dpf\Updates\AddMissingLanguageRowsUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddDocumentTypeToPublikationstypPill'] =
+    \EWW\Dpf\Updates\AddDocumentTypeToPublikationstypPillUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddProjectTitleEnglishRows'] =
+    \EWW\Dpf\Updates\AddProjectTitleEnglishRowsUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddSourceCitationPersonInstitutionRoles'] =
+    \EWW\Dpf\Updates\AddSourceCitationPersonInstitutionRolesUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddPreprintSourceCitationRow'] =
+    \EWW\Dpf\Updates\AddPreprintSourceCitationRowUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddAuthorTranslatorToMediaContributionQuellenangabe'] =
+    \EWW\Dpf\Updates\AddAuthorTranslatorToMediaContributionQuellenangabeUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddRelationDetailFields'] =
+    \EWW\Dpf\Updates\AddRelationDetailFieldsUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfHideDuplicateSequenceRows'] =
+    \EWW\Dpf\Updates\HideDuplicateSequenceRowsUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixInstitutionAuthorClassHook'] =
+    \EWW\Dpf\Updates\FixInstitutionAuthorClassHookUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfHideProjectEnglishTitleRows'] =
+    \EWW\Dpf\Updates\HideProjectEnglishTitleRowsUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfRenameDoiLabelAndStripAndereAusgabeHeading'] =
+    \EWW\Dpf\Updates\RenameDoiLabelAndStripAndereAusgabeHeadingUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfStripHerausgabeSuffixFromDocumentType'] =
+    \EWW\Dpf\Updates\StripHerausgabeSuffixFromDocumentTypeUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddNameIdentifierTooltip'] =
+    \EWW\Dpf\Updates\AddNameIdentifierTooltipUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfHideRelationDetailStandaloneRows'] =
+    \EWW\Dpf\Updates\HideRelationDetailStandaloneRowsUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfPromoteOtherVersionIdentifiers'] =
+    \EWW\Dpf\Updates\PromoteOtherVersionIdentifiersUpdate::class;
+
 // Public search results vary per request and are never page-cached (plugin runs as USER_INT),
 // so its GET parameters carry no caching risk and don't need a cHash.
 // CacheHashCalculator::isExcludedParameter() does an exact match per key, no wildcards.
@@ -379,5 +436,9 @@ $GLOBALS['TYPO3_CONF_VARS']['FE']['cacheHash']['excludedParameters'] = array_mer
         'tx_dpf_frontendsearch[query][doctype]',
         'tx_dpf_frontendsearch[query][from]',
         'tx_dpf_frontendsearch[query][till]',
+        // Vorgänger/Nachfolger link to another landing page (#2046) - qid always
+        // resolves to a real document or renders nothing, no cache-pollution
+        // payoff for an attacker; excluding it just drops the ugly cHash param.
+        'tx_dpf_landingpage[qid]',
     ]
 );
