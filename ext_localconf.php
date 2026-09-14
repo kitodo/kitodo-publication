@@ -341,6 +341,9 @@ $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddEditor
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixSammelbandHostLinkAndFieldOrder'] =
     \EWW\Dpf\Updates\FixSammelbandHostLinkAndFieldOrderUpdate::class;
 
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfRemoveLicenceIconGapUnderline'] =
+    \EWW\Dpf\Updates\RemoveLicenceIconGapUnderlineUpdate::class;
+
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfMoveEditorGroupsAboveTitle'] =
     \EWW\Dpf\Updates\MoveEditorGroupsAboveTitleUpdate::class;
 
@@ -412,6 +415,33 @@ $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfHideRelat
 
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfPromoteOtherVersionIdentifiers'] =
     \EWW\Dpf\Updates\PromoteOtherVersionIdentifiersUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddOtherVersionIdentifierRows'] =
+    \EWW\Dpf\Updates\AddOtherVersionIdentifierRowsUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfReorderReportAfterMonographInDropdown'] =
+    \EWW\Dpf\Updates\ReorderReportAfterMonographInDropdownUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfReorderPlaceOfPublicationAfterPublisher'] =
+    \EWW\Dpf\Updates\ReorderPlaceOfPublicationAfterPublisherUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfHideOtherVersionTitleNoteRow'] =
+    \EWW\Dpf\Updates\HideOtherVersionTitleNoteRowUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfMoveInstitutionContributorAfterContributor'] =
+    \EWW\Dpf\Updates\MoveInstitutionContributorAfterContributorUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddPositionalTooltipsToAuthorPublisher'] =
+    \EWW\Dpf\Updates\AddPositionalTooltipsToAuthorPublisherUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddVerweisRelationDetailFields'] =
+    \EWW\Dpf\Updates\AddVerweisRelationDetailFieldsUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddAffiliationToEditorSlots'] =
+    \EWW\Dpf\Updates\AddAffiliationToEditorSlotsUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfMergeProjectEnglishTitleIntoFunding'] =
+    \EWW\Dpf\Updates\MergeProjectEnglishTitleIntoFundingUpdate::class;
 
 // Public search results vary per request and are never page-cached (plugin runs as USER_INT),
 // so its GET parameters carry no caching risk and don't need a cHash.
