@@ -58,6 +58,9 @@ plugin.tx_dpf {
         # cat=plugin.tx_dpf/link; type=int+; label=PID of the landing page
         landingPage =
 
+        # cat=plugin.tx_dpf/link; type=string; label=Document type names to leave out of the frontend search dropdown (comma-separated)
+        searchExcludedDocTypes =
+
         # cat=plugin.tx_dpf/link; type=int+; label=PID of the login page
         loginPage =
 
@@ -150,13 +153,13 @@ plugin.tx_dpf {
 
         peerReviewValues {
             # cat=plugin.tx_dpf/link; type=string; label=Peer review value for 'yes'
-            true = ja
+            true = yes
 
             # cat=plugin.tx_dpf/link; type=string; label=Peer review value for 'no'
-            false = nein
+            false = no
 
             # cat=plugin.tx_dpf/link; type=string; label=Peer review value for 'unknown'
-            unknown = unbekannt
+            unknown = unknown
         }
 
         openAccessValues {
