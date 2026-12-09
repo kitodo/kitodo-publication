@@ -466,6 +466,8 @@ $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddAffili
 
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfMergeProjectEnglishTitleIntoFunding'] =
     \EWW\Dpf\Updates\MergeProjectEnglishTitleIntoFundingUpdate::class;
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfMigrateRorMappingToApiV2'] =
+    \EWW\Dpf\Updates\MigrateRorMappingToApiV2Update::class;
 
 // Public search results vary per request and are never page-cached (plugin runs as USER_INT),
 // so its GET parameters carry no caching risk and don't need a cHash.

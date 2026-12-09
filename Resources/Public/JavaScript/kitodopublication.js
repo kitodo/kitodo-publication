@@ -1920,16 +1920,27 @@ var searchInputKeyupHandler = function() {
 
                         hitListElement.append(listHtml(value.preferredName, value.gndIdentifier, allData, optionalText));
                     } else if ($(that).attr('class') === 'ror-user-search-input') {
-                        var optionalText = '';
+                        // ROR API v2: the display name is the entry of names[] typed "ror_display"
+                        var rorNames = value.names || [];
+                        var rorDisplayName = '';
+                        var rorAliases = [];
+                        $.each(rorNames, function (nameKey, rorName) {
+                            if ($.inArray('ror_display', rorName.types) !== -1) {
+                                rorDisplayName = rorDisplayName || rorName.value;
+                            } else if ($.inArray('alias', rorName.types) !== -1) {
+                                rorAliases.push(rorName.value);
+                            }
+                        });
 
-                        if (allData.type) {
-                            optionalText += allData.type;
+                        var optionalText = [];
+                        if (value.types && value.types.length) {
+                            optionalText.push(value.types.join(', '));
                         }
-                        if (allData.aliases) {
-                            optionalText += allData.aliases;
+                        if (rorAliases.length) {
+                            optionalText.push(rorAliases.join(', '));
                         }
 
-                        hitListElement.append(listHtml(value.name, value.id, allData, optionalText));
+                        hitListElement.append(listHtml(rorDisplayName, value.id, allData, optionalText.join(' - ')));
                     } else if ($(that).attr('class') === 'zdb-user-search-input') {
                         hitListElement.append(listHtml(value.title, value.identifier, allData, value.publisher));
                     } else if ($(that).attr('class') === 'unpaywall-user-search-input') {

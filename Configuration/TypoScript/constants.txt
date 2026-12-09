@@ -47,7 +47,7 @@ plugin.tx_dpf {
         orcidDataServiceUrl = https://pub.orcid.org/v3.0
 
         # cat=plugin.tx_dpf/link; type=string; label=ROR Data Service
-        rorDataServiceUrl =  https://api.ror.org/organizations
+        rorDataServiceUrl =  https://api.ror.org/v2/organizations
 
         # cat=plugin.tx_dpf/link; type=string; label=Unpaywall Data Service
         unpaywallDataServiceUrl = https://api.unpaywall.org/v2

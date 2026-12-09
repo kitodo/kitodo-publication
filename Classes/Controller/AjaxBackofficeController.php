@@ -18,6 +18,7 @@ use EWW\Dpf\Domain\Model\Document;
 use EWW\Dpf\Domain\Model\FrontendUser;
 use EWW\Dpf\Domain\Model\MetadataGroup;
 use EWW\Dpf\Security\Security;
+use EWW\Dpf\Services\FeUser\ApiMappingPath;
 use EWW\Dpf\Services\FeUser\FisDataService;
 use EWW\Dpf\Services\FeUser\GndDataService;
 use EWW\Dpf\Services\FeUser\OrcidDataService;
@@ -454,40 +455,18 @@ class AjaxBackofficeController extends \EWW\Dpf\Controller\AbstractController
         /** @var MetadataGroup $group */
         $group = $this->metadataGroupRepository->findByUid($groupId);
 
-        foreach ($group->getChildren() as $key => $value) {
+        foreach ($group->getChildren() as $value) {
             if (!empty($value->{$methodMappingName}())) {
-                // for configuration field1->field1a
-                $mappingPart = explode('->', $value->{$methodMappingName}());
-                $apiData = '';
-                $i = 0;
-                foreach ($mappingPart as $mapping) {
-                    if ($i == 0) {
-                        $apiData = $data->{$mapping};
-                    } else {
-                        if (is_array($apiData)) {
-                            foreach ($apiData as $fisArrayValue) {
-                                if ($fisArrayValue->{$mapping}) {
-                                    $apiDataArray[] = $fisArrayValue->{$mapping};
-                                } else {
-                                    $apiDataArray[] = $fisArrayValue;
-                                }
-                            }
-                        } else {
-                            $apiData = $apiData->{$mapping};
-                        }
-                    }
-                    $i++;
-                }
+                // for configuration field1->field1a, see ApiMappingPath for the selectors
+                list($apiValues, $multiple) = ApiMappingPath::resolve($data, $value->{$methodMappingName}());
+                $keyPrefix = $pageId . '-' . $groupId . '-' . $groupIndex . '-' . $value->getUid() . '-';
 
-                if (!empty($apiData) || !empty($apiDataArray)) {
-                    if (!empty($apiDataArray)) {
-                        foreach ($apiDataArray as $key => $apiDataValue) {
-                            $result[$pageId . '-' . $groupId . '-' . $groupIndex . '-' . $value->getUid() . '-' . $key] = $apiDataValue;
-                        }
-                        $apiDataArray = [];
-                    } else {
-                        $result[$pageId . '-' . $groupId . '-' . $groupIndex . '-' . $value->getUid() . '-' . $fieldIndex] = $apiData;
+                if ($multiple) {
+                    foreach ($apiValues as $apiIndex => $apiValue) {
+                        $result[$keyPrefix . $apiIndex] = $apiValue;
                     }
+                } elseif (!empty($apiValues[0])) {
+                    $result[$keyPrefix . $fieldIndex] = $apiValues[0];
                 }
             }
         }
