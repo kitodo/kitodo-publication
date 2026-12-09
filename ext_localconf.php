@@ -287,6 +287,9 @@ $signalSlotDispatcher->connect(
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfMigrateDlfMetadata'] =
     \EWW\Dpf\Updates\MigrateDlfMetadataUpdate::class;
 
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAlignLandingPageMetadataBaseline'] =
+    \EWW\Dpf\Updates\AlignLandingPageMetadataBaselineUpdate::class;
+
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixIsbnMetadataCollision'] =
     \EWW\Dpf\Updates\FixIsbnMetadataCollisionUpdate::class;
 
@@ -445,6 +448,12 @@ $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfRenameNew
 
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfMoveInstitutionContributorAfterContributor'] =
     \EWW\Dpf\Updates\MoveInstitutionContributorAfterContributorUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfMoveNameIdentifiersIntoHoverBox'] =
+    \EWW\Dpf\Updates\MoveNameIdentifiersIntoHoverBoxUpdate::class;
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAlignInstitutionRolesWithPersonRoles'] =
+    \EWW\Dpf\Updates\AlignInstitutionRolesWithPersonRolesUpdate::class;
 
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddPositionalTooltipsToAuthorPublisher'] =
     \EWW\Dpf\Updates\AddPositionalTooltipsToAuthorPublisherUpdate::class;
