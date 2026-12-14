@@ -112,6 +112,8 @@ class ElasticSearch
             'index' => $indexName,
             'body' => [
                 'settings' => [
+                    // 0 replicas on a single node, else the cluster stays yellow
+                    'auto_expand_replicas' => '0-1',
                     //'index.requests.cache.enable' => false,
                     'analysis' => [
                         'filter' => [
