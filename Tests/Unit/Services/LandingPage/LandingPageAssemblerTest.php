@@ -133,6 +133,98 @@ XML;
         $this->assertSame('Schriftenreihe', $byTitle['Series']);
     }
 
+    private function issueXml(string $structType): string
+    {
+        return <<<XML
+<?xml version="1.0"?>
+<mets:mets xmlns:mets="http://www.loc.gov/METS/"
+           xmlns:mods="http://www.loc.gov/mods/v3"
+           xmlns:slub="http://slub-dresden.de/"
+           OBJID="qucosa:issue">
+    <mets:dmdSec ID="DMD_000">
+        <mets:mdWrap MDTYPE="MODS">
+            <mets:xmlData>
+                <mods:mods>
+                    <mods:relatedItem type="host">
+                        <mods:titleInfo><mods:title>Journal</mods:title></mods:titleInfo>
+                        <mods:identifier type="issn">1234-5678</mods:identifier>
+                    </mods:relatedItem>
+                    <mods:relatedItem type="constituent">
+                        <mods:titleInfo><mods:title>Article</mods:title></mods:titleInfo>
+                        <mods:identifier type="issn">8765-4321</mods:identifier>
+                        <mods:part type="issue"><mods:detail><mods:number>1</mods:number></mods:detail></mods:part>
+                    </mods:relatedItem>
+                </mods:mods>
+            </mets:xmlData>
+        </mets:mdWrap>
+    </mets:dmdSec>
+    <mets:structMap TYPE="LOGICAL">
+        <mets:div ID="LOG_0000" DMDID="DMD_000" TYPE="{$structType}"/>
+    </mets:structMap>
+</mets:mets>
+XML;
+    }
+
+    /** #2051: "Zweitveröffentlichung" sits right behind the doctype pill, in the same list. */
+    public function testSecondaryPublicationPillFollowsDoctypePill()
+    {
+        $assembler = new LandingPageAssembler();
+        $html = '<div><dl><dt class="doctype">Publikationstyp</dt><dd class="doctype">Monographie</dd>'
+            . '<dt class="author">AutorIn</dt><dd class="author">A</dd></dl></div>';
+
+        $this->assertSame(
+            '<div><dl><dt class="doctype">Publikationstyp</dt><dd class="doctype">Monographie</dd>'
+            . '<dd class="doctype">Zweitveröffentlichung</dd>'
+            . '<dt class="author">AutorIn</dt><dd class="author">A</dd></dl></div>',
+            $assembler->addSecondaryPublicationPill($html, ['isSecondaryPublication' => true])
+        );
+    }
+
+    /** #2051: documents that are no secondary publication stay unchanged. */
+    public function testSecondaryPublicationPillIsSkippedForOtherDocuments()
+    {
+        $assembler = new LandingPageAssembler();
+        $html = '<div><dl><dd class="doctype">Monographie</dd></dl></div>';
+
+        $this->assertSame($html, $assembler->addSecondaryPublicationPill($html, ['isSecondaryPublication' => false]));
+    }
+
+    /** #2051: without a doctype pill the secondary pill still shows, in front of the metadata. */
+    public function testSecondaryPublicationPillIsPrependedWithoutDoctypePill()
+    {
+        $assembler = new LandingPageAssembler();
+
+        $result = $assembler->addSecondaryPublicationPill('<div><dl></dl></div>', ['isSecondaryPublication' => true]);
+
+        $this->assertStringStartsWith('<div class="tx-dpf-metadata tx-dlf-metadata">', $result);
+        $this->assertStringContainsString('<dd class="doctype">Zweitveröffentlichung</dd>', $result);
+        $this->assertStringEndsWith('<div><dl></dl></div>', $result);
+    }
+
+    /** #2051: an issue's host is the journal, so the row reads "Zeitschrift / Ausgabe". */
+    public function testHostLabelOfAnIssueIsZeitschriftAusgabe()
+    {
+        $assembler = new LandingPageAssembler();
+
+        $issue = $assembler->getParentItems(MetsDocument::fromXmlString($this->issueXml('issue')), []);
+        $article = $assembler->getParentItems(MetsDocument::fromXmlString($this->issueXml('article')), []);
+
+        $this->assertSame('Zeitschrift / Ausgabe', $issue[0]['relationLabel']);
+        $this->assertSame('Erschienen in', $article[0]['relationLabel']);
+    }
+
+    /** #2051: contributions listed under an issue must not repeat the issue number. */
+    public function testConstituentsOfAnIssueCarryNoVolume()
+    {
+        $assembler = new LandingPageAssembler();
+
+        $issue = $assembler->getRelatedItems(MetsDocument::fromXmlString($this->issueXml('issue')), []);
+        $journal = $assembler->getRelatedItems(MetsDocument::fromXmlString($this->issueXml('journal')), []);
+
+        $this->assertNull($issue[0]['volume']);
+        $this->assertSame('1', $journal[0]['volume']);
+    }
+
     /**
      * #1985: only a genuinely future embargo date counts as "currently
      * embargoed" - an expired date, an unparseable value, or none at all

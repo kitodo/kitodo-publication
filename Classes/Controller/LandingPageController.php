@@ -98,15 +98,17 @@ class LandingPageController extends ActionController
         );
         $hostUrl     = $assembler->getHostUrl($parentItems);
         $metadataResult = $assembler->getMetadataHtml($doc, $metadata, $this->settings, $hostUrl, $parentItems);
+        $embargoInfo    = $assembler->getPublicIndexInfo($doc->recordId);
+        $metadataHtml   = $assembler->addSecondaryPublicationPill($metadataResult['html'], $embargoInfo);
 
         $this->view->assignMultiple([
             'hasDocument'  => true,
             'qid'          => $qid,
-            'metadataHtml' => $metadataResult['html'],
+            'metadataHtml' => $metadataHtml,
             'downloads'    => $assembler->getDownloads($doc, $this->settings),
             'parentItems'  => $assembler->filterEmbeddedRelations($parentItems, $metadataResult['embeddedRelations']),
             'relatedItems' => $assembler->getRelatedItems($doc, $this->settings),
-            'embargoInfo'  => $assembler->getPublicIndexInfo($doc->recordId),
+            'embargoInfo'  => $embargoInfo,
             'coinsHtml'    => $assembler->getCoinsHtml($metadata),
         ]);
     }

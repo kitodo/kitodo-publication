@@ -11,14 +11,6 @@
                 </div>
             </f:if>
 
-            <f:if condition="{embargoInfo.isSecondaryPublication}">
-                <div class="tx-dpf-collection tx-dpf-metadata tx-dlf-metadata">
-                    <dl>
-                        <dd class="doctype">Zweitveröffentlichung</dd>
-                    </dl>
-                </div>
-            </f:if>
-
             <f:format.raw>{metadataHtml}</f:format.raw>
 
             <f:if condition="{parentItems}">

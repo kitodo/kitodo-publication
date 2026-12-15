@@ -50,6 +50,8 @@ class LandingPageAssembler
      * AFFECTED_INDEX_NAMES (original0000000000=article, original_in_proceeding0000000=in_proceeding)
      * and FixSammelbandHostLinkAndFieldOrderUpdate (original_in_book=contained_work, #2040 item 5).
      */
+    private const DOCTYPE_ISSUE = 'issue';
+
     private const DOCTYPES_WITH_EMBEDDED_HOST_LINK = ['article', 'in_proceeding', 'contained_work', 'preprint'];
 
     /**
@@ -544,6 +546,7 @@ class LandingPageAssembler
 
         $cObj        = GeneralUtility::makeInstance(ContentObjectRenderer::class);
         $landingPage = (int)($settings['landingPage'] ?? ($GLOBALS['TSFE']->page['uid'] ?? 0));
+        $docType     = $this->getDocumentType($doc);
         $raw         = [];
 
         foreach ($items as $node) {
@@ -616,22 +619,69 @@ class LandingPageAssembler
             );
         });
 
+        return $this->formatRelatedItems($raw, $docType, $cObj, $landingPage);
+    }
+
+    /**
+     * @param array $raw deduped, sorted entries from extractRelatedItems()
+     * @param string $docType type of the document the items belong to
+     */
+    private function formatRelatedItems(array $raw, string $docType, ContentObjectRenderer $cObj, int $landingPage): array
+    {
         $result = [];
         foreach ($raw as $item) {
             $url = $this->buildRelatedItemUrl($cObj, $item, $landingPage);
 
             $label = $item['title'] ?: $item['docId'];
+            // The articles of an issue all share the issue's number (#2051).
+            $volume = $item['volume'];
+            if ($docType === self::DOCTYPE_ISSUE) {
+                $volume = null;
+            }
             $result[] = [
                 'title'         => $label,
                 'url'           => $url,
                 'type'          => $item['type'],
                 'relation'      => $item['relation'],
-                'relationLabel' => $this->relationLabel($item['relation']),
-                'volume'        => $item['volume'],
+                'relationLabel' => $this->relationLabel($item['relation'], $docType),
+                'volume'        => $volume,
             ];
         }
 
         return $result;
+    }
+
+    /**
+     * Puts the "Zweitveröffentlichung" pill right behind the doctype pill so
+     * both sit side by side (#2051). Without a doctype pill the secondary pill
+     * is placed in front of the metadata. Other documents stay unchanged.
+     *
+     * @param array $embargoInfo return value of getPublicIndexInfo()
+     */
+    public function addSecondaryPublicationPill(string $metadataHtml, array $embargoInfo): string
+    {
+        if (empty($embargoInfo['isSecondaryPublication'])) {
+            return $metadataHtml;
+        }
+        $pill = '<dd class="doctype">Zweitveröffentlichung</dd>';
+        $count = 0;
+        $result = preg_replace('#(<dd class="doctype">.*?</dd>)#s', '$1' . $pill, $metadataHtml, 1, $count);
+        if ($result === null || $count === 0) {
+            return '<div class="tx-dpf-metadata tx-dlf-metadata"><div><dl>' . $pill . '</dl></div></div>' . $metadataHtml;
+        }
+        return $result;
+    }
+
+    /**
+     * Document type from the top-level logical div of the METS structMap.
+     */
+    private function getDocumentType(MetsDocument $doc): string
+    {
+        $types = $doc->mets->xpath('./mets:structMap[@TYPE="LOGICAL"]/mets:div/@TYPE');
+        if (!is_array($types) || empty($types)) {
+            return '';
+        }
+        return (string)$types[0];
     }
 
     /**
@@ -1169,10 +1219,14 @@ class LandingPageAssembler
      * German label for a relatedItem's own @type (host/series/constituent),
      * shown above the parent link so it isn't a bare unlabeled URL (#2039).
      */
-    private function relationLabel(string $relation): string
+    private function relationLabel(string $relation, string $docType = ''): string
     {
+        $hostLabel = 'Erschienen in';
+        if ($docType === self::DOCTYPE_ISSUE) {
+            $hostLabel = 'Zeitschrift / Ausgabe';
+        }
         $labels = [
-            'host'       => 'Erschienen in',
+            'host'       => $hostLabel,
             'series'     => 'Schriftenreihe',
             'preceding'  => 'Vorgänger',
             'succeeding' => 'Nachfolger',
