@@ -826,8 +826,8 @@ class JsonToDocumentMapper
         $jsonObject = new JsonObject($jsonData);
         $publicationType = $jsonObject->get('$.publicationType');
 
-        // No document type in json data
-        if ($publicationType === false) {
+        // No document type in json data (JsonPath returns an empty array for a missing key)
+        if ($publicationType === false || $publicationType === []) {
             return null;
         }
 

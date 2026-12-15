@@ -17,6 +17,7 @@ namespace EWW\Dpf\Tests\Unit\Services\Api;
 use Nimut\TestingFramework\TestCase\UnitTestCase;
 use EWW\Dpf\Services\Api\InvalidJson;
 use EWW\Dpf\Services\Api\JsonToDocumentMapper;
+use EWW\Dpf\Domain\Model\DocumentType;
 use EWW\Dpf\Domain\Model\InputOptionList;
 use EWW\Dpf\Domain\Model\MetadataObject;
 
@@ -223,5 +224,55 @@ class JsonToDocumentMapperTest extends UnitTestCase
         }
 
         $this->assertNull($exception, 'Empty value on optional select field must be accepted');
+    }
+
+    /**
+     * @param \PHPUnit_Framework_MockObject_MockObject|null $documentType Result of findOneByName
+     */
+    private function injectDocumentTypeRepository($documentType)
+    {
+        $repository = $this->getMockBuilder(\EWW\Dpf\Domain\Repository\DocumentTypeRepository::class)
+            ->disableOriginalConstructor()
+            ->setMethods(['findOneByName'])
+            ->getMock();
+        $repository->method('findOneByName')->willReturn($documentType);
+
+        $property = new \ReflectionProperty(JsonToDocumentMapper::class, 'documentTypeRepository');
+        $property->setAccessible(true);
+        $property->setValue($this->mapper, $repository);
+    }
+
+    /**
+     * Suggestions send only the changed elements, so the type may be absent.
+     * @test
+     */
+    public function getDocumentTypeFromJsonData_returns_null_when_json_has_no_publication_type()
+    {
+        $this->injectDocumentTypeRepository(null);
+
+        $json = '{"docLanguageWrapper":{"docLanguage":[{"_index":0,"_action":"remove","_value":""}],"_index":0,"_action":"update"}}';
+
+        $this->assertNull($this->mapper->getDocumentTypeFromJsonData($json));
+    }
+
+    /**
+     * @test
+     */
+    public function getDocumentTypeFromJsonData_returns_false_for_unknown_publication_type()
+    {
+        $this->injectDocumentTypeRepository(null);
+
+        $this->assertFalse($this->mapper->getDocumentTypeFromJsonData('{"publicationType":"no_such_type"}'));
+    }
+
+    /**
+     * @test
+     */
+    public function getDocumentTypeFromJsonData_returns_the_document_type_for_a_known_publication_type()
+    {
+        $documentType = $this->getMockBuilder(DocumentType::class)->disableOriginalConstructor()->getMock();
+        $this->injectDocumentTypeRepository($documentType);
+
+        $this->assertSame($documentType, $this->mapper->getDocumentTypeFromJsonData('{"publicationType":"article"}'));
     }
 }
