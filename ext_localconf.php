@@ -379,6 +379,8 @@ $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddMissin
 
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddDocumentTypeToPublikationstypPill'] =
     \EWW\Dpf\Updates\AddDocumentTypeToPublikationstypPillUpdate::class;
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddInCopyrightLabelToLicence'] =
+    \EWW\Dpf\Updates\AddInCopyrightLabelToLicenceUpdate::class;
 
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddProjectTitleEnglishRows'] =
     \EWW\Dpf\Updates\AddProjectTitleEnglishRowsUpdate::class;
