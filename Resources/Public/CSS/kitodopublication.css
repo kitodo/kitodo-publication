@@ -191,6 +191,19 @@
     line-height: 1;
 }
 
+/* Field help icon: outline style in grey, level with the label text (#2038).
+   font-weight 400 selects the regular (outline) Font Awesome weight. */
+.tx-dpf .document-form-main .form-group label a[data-toggle="collapse"] .fa-question-circle {
+    color: #6c757d;
+    font-size: 0.85em;
+    font-weight: 400;
+    vertical-align: 0.05em;
+}
+
+.tx-dpf .document-form-main .form-group label a[data-toggle="collapse"]:hover .fa-question-circle {
+    color: #343a40;
+}
+
 .tx-dpf .form-metadata-import .form-group label {
     border: none;
     padding: 0;
