@@ -365,4 +365,34 @@ XML;
 
         $this->assertSame('2020_titel_musiconn.pdf', $filename);
     }
+
+    /** Publication year listed first, Qucosa release (distribution) year second: distribution wins. */
+    public function testDistributionDateWinsOverPublicationDate()
+    {
+        $mods = <<<XML
+<mods:mods xmlns:mods="http://www.loc.gov/mods/v3">
+  <mods:titleInfo><mods:title>Titel</mods:title></mods:titleInfo>
+  <mods:originInfo eventType="publication"><mods:dateIssued encoding="iso8601">1976</mods:dateIssued></mods:originInfo>
+  <mods:originInfo eventType="distribution"><mods:dateIssued encoding="iso8601">2026-09-01T09:50:21+0200</mods:dateIssued></mods:originInfo>
+</mods:mods>
+XML;
+        $filename = $this->generator->generate($mods, $this->slubInfoXml(), 'qucosa:ubl', 'application/pdf', 0, 1);
+
+        $this->assertSame('2026_Titel_Qucosa-UBL.pdf', $filename);
+    }
+
+    /** A hostile date or namespace must never put quotes or line breaks into the filename. */
+    public function testFilenameContainsOnlyHeaderSafeCharacters()
+    {
+        $mods = <<<XML
+<mods:mods xmlns:mods="http://www.loc.gov/mods/v3">
+  <mods:titleInfo><mods:title>Titel</mods:title></mods:titleInfo>
+  <mods:originInfo eventType="distribution"><mods:dateIssued>"\r\nX-Evil: 1</mods:dateIssued></mods:originInfo>
+</mods:mods>
+XML;
+        $filename = $this->generator->generate($mods, $this->slubInfoXml(), "qucosa:u\"bl\r\n", 'application/pdf', 0, 1);
+
+        $this->assertSame(1, preg_match('/^[A-Za-z0-9_.-]+$/', $filename));
+        $this->assertStringStartsWith('Titel_', $filename);
+    }
 }

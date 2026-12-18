@@ -126,7 +126,8 @@ class FilenameGenerator
             return $p !== '';
         });
 
-        $base = implode('_', $parts);
+        // Header-safe characters only.
+        $base = preg_replace('/[^A-Za-z0-9_.-]/', '', implode('_', $parts));
 
         if (empty($base)) {
             return '';
@@ -150,7 +151,8 @@ class FilenameGenerator
         if (empty($dateIssued)) {
             return '';
         }
-        return substr($dateIssued, 0, 4);
+        $year = substr($dateIssued, 0, 4);
+        return preg_match('/^\d{4}$/', $year) === 1 ? $year : '';
     }
 
     private function extractName(\DOMXPath $xpath): string
@@ -198,11 +200,18 @@ class FilenameGenerator
 
     private function dateIssued(\DOMXPath $xpath): string
     {
-        $date = $this->firstValue($xpath, 'mods:originInfo/mods:dateIssued[@keyDate="yes"]');
-        if ($date !== '') {
-            return $date;
+        // Release date first.
+        foreach ([
+            'mods:originInfo[@eventType="distribution"]/mods:dateIssued',
+            'mods:originInfo/mods:dateIssued[@keyDate="yes"]',
+            'mods:originInfo/mods:dateIssued',
+        ] as $path) {
+            $date = $this->firstValue($xpath, $path);
+            if ($date !== '') {
+                return $date;
+            }
         }
-        return $this->firstValue($xpath, 'mods:originInfo/mods:dateIssued');
+        return '';
     }
 
     /** @return string[] "Given Family" per person with the given MARC role code */
