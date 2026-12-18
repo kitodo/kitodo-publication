@@ -24,6 +24,7 @@ use EWW\Dpf\Domain\Repository\DocumentRepository;
 use EWW\Dpf\Domain\Workflow\DocumentWorkflow;
 use EWW\Dpf\Helper\DataCiteXml;
 use EWW\Dpf\Services\ElasticSearch\PublicElasticSearch;
+use EWW\Dpf\Services\FilenameGenerator;
 use EWW\Dpf\Services\Identifier\Identifier;
 use EWW\Dpf\Services\Storage\Fedora\ResourceTuple;
 use EWW\Dpf\Services\Transformer\XSLTransformator;
@@ -615,6 +616,7 @@ class GetFileController extends ActionController
                 'Content-Disposition',
                 'attachment; filename="' . str_replace([':'], "-", "$qid-$attachment.bin") . '"');
             $this->copyOrSetHeader($response, 'Content-Type');
+            $this->overrideFilenameFromMets($objectIdentifier, $response->getHeaderLine('Content-Type'));
             $this->copyOrSetHeader($response, 'Content-Length');
             // FIXME This calls StreamInterface::__toString(). Is it buffering?
             $this->response->setContent($response->getBody());
@@ -637,10 +639,68 @@ class GetFileController extends ActionController
                 throw new ForbiddenException(sprintf("Access to requested attachment %s/%s is not permitted", $qid, $attachment), 403);
             }
             $this->response->setHeader('Content-Type', $file->getContentType());
+            $this->setFilenameFromDocument($document, $file);
             $resource = fopen($file->getFilePath(), 'rb');
             $stream = Utils::streamFor($resource);
             // FIXME This calls StreamInterface::__toString(). Is it buffering?
             $this->response->setContent($stream);
+        }
+    }
+
+    /**
+     * Set the generated download filename for a file of a local document.
+     *
+     * @param \EWW\Dpf\Domain\Model\Document $document
+     * @param \EWW\Dpf\Domain\Model\File $file
+     */
+    private function setFilenameFromDocument($document, $file): void
+    {
+        $downloadFiles = [];
+        foreach ($document->getFile() as $candidate) {
+            if ($candidate->getDownload()) {
+                $downloadFiles[] = $candidate->getFileIdentifier();
+            }
+        }
+        $fileIndex = array_search($file->getFileIdentifier(), $downloadFiles, true);
+        $filename = (new FilenameGenerator())->generate(
+            (string)$document->getXmlData(),
+            (string)$document->getSlubInfoData(),
+            (string)$this->clientConfigurationManager->getFedraCollectionNamespace(),
+            (string)$file->getContentType(),
+            $fileIndex === false ? 0 : $fileIndex,
+            count($downloadFiles)
+        );
+        if ($filename !== '') {
+            $this->response->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"');
+        }
+    }
+
+    /**
+     * Replace the Content-Disposition of a Fedora attachment with the generated download filename.
+     *
+     * The file position is unknown for Fedora objects, so every file gets the name of the first one.
+     * Any failure keeps the header that was already set.
+     *
+     * @param string $objectIdentifier Fedora object identifier
+     * @param string $mimeType MIME type of the attachment
+     */
+    private function overrideFilenameFromMets(string $objectIdentifier, string $mimeType): void
+    {
+        try {
+            $metsXml = (new Client())->get($this->metsUriFor($objectIdentifier))->getBody()->getContents();
+            $filename = (new FilenameGenerator())->generate(
+                $metsXml,
+                $metsXml,
+                (string)$this->clientConfigurationManager->getFedraCollectionNamespace(),
+                $mimeType,
+                0,
+                1
+            );
+            if ($filename !== '') {
+                $this->response->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"');
+            }
+        } catch (Throwable $e) {
+            // Keep the Content-Disposition set before.
         }
     }
 
