@@ -267,6 +267,42 @@ XML;
         );
     }
 
+    /**
+     * A file saved without a label (mext:LABEL="") must not surface its datastream
+     * ID ("ATT-0") as the download link text; it falls back to "Volltext (PDF)".
+     * A label set by the editor stays untouched.
+     */
+    public function testGetDownloadsFallsBackToVolltextPdfWhenLabelIsEmpty()
+    {
+        $cObj = $this->createMock(\TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer::class);
+        $cObj->method('typoLink_URL')->willReturn('https://example.org/dl');
+        \TYPO3\CMS\Core\Utility\GeneralUtility::addInstance(
+            \TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer::class,
+            $cObj
+        );
+        $xml = <<<XML
+<?xml version="1.0"?>
+<mets:mets xmlns:mets="http://www.loc.gov/METS/"
+           xmlns:mext="http://slub-dresden.de/mets"
+           OBJID="ubl-26-5150">
+    <mets:fileSec>
+        <mets:fileGrp USE="DOWNLOAD">
+            <mets:file ID="ATT-0" MIMETYPE="application/pdf" mext:LABEL=""/>
+            <mets:file ID="ATT-1" MIMETYPE="application/pdf" mext:LABEL="Anhang"/>
+        </mets:fileGrp>
+    </mets:fileSec>
+</mets:mets>
+XML;
+        $assembler = new LandingPageAssembler();
+
+        $downloads = $assembler->getDownloads(
+            MetsDocument::fromXmlString($xml),
+            ['fileGrpDownload' => 'DOWNLOAD', 'apiPid' => 1]
+        );
+
+        $this->assertSame(['Volltext (PDF)', 'Anhang'], array_column($downloads, 'label'));
+    }
+
     public function testGetPublicIndexInfoShowsStatusWithoutDateWhenDateIsIncomplete()
     {
         $this->stubEmbargoDate('2031');

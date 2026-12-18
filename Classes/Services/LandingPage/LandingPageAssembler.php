@@ -476,7 +476,7 @@ class LandingPageAssembler
                 'forceAbsoluteUrl' => true,
             ]);
             $result[] = [
-                'label' => !empty($file['LABEL']) ? (string)$file['LABEL'] : (string)$file['ID'],
+                'label' => !empty($file['LABEL']) ? (string)$file['LABEL'] : 'Volltext (PDF)',
                 'url'   => $url,
             ];
         }
