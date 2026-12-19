@@ -3,6 +3,7 @@ namespace EWW\Dpf\Services\ElasticSearch;
 
 use EWW\Dpf\Domain\Model\Document;
 use EWW\Dpf\Services\Api\InternalFormat;
+use EWW\Dpf\Services\Sitemap\IdentifierScroller;
 use Throwable;
 
 class PublicElasticSearch extends ElasticSearch
@@ -106,6 +107,16 @@ class PublicElasticSearch extends ElasticSearch
                 ],
             ],
         ]);
+    }
+
+    /**
+     * Returns the object identifiers of all documents in the public index.
+     *
+     * @return string[]
+     */
+    public function getAllObjectIdentifiers(): array
+    {
+        return (new IdentifierScroller($this->client, $this->indexName))->all();
     }
 
     public function index(Document $document, $refresh = 'wait_for')

@@ -14,6 +14,7 @@
 
 use EWW\Dpf\Command\IndexByDatabase;
 use EWW\Dpf\Command\IndexByFile;
+use EWW\Dpf\Command\SitemapCommand;
 
 if (!defined('TYPO3_MODE')) {
     die('Access denied.');
@@ -25,5 +26,8 @@ return [
     ],
     'dpf:indexByDatabase' => [
         'class' => IndexByDatabase::class
+    ],
+    'dpf:sitemap' => [
+        'class' => SitemapCommand::class
     ],
 ];
