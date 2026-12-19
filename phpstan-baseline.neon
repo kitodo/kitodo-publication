@@ -457,12 +457,6 @@ parameters:
 			path: Classes/Helper/FormDataReader.php
 
 		-
-			message: '#^Parameter \#1 \$finfo of function finfo_file expects resource, resource\|false given\.$#'
-			identifier: argument.type
-			count: 1
-			path: Classes/Helper/FormDataReader.php
-
-		-
 			message: '#^Parameter \#1 \$prefix of function uniqid expects string, int\<1, max\> given\.$#'
 			identifier: argument.type
 			count: 1
