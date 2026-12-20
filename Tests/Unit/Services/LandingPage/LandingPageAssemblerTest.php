@@ -165,6 +165,55 @@ XML;
 XML;
     }
 
+    /** Names with an affiliation box get a tab stop, so keyboard users reach the box too. */
+    public function testAffiliationHoldersBecomeFocusable()
+    {
+        $assembler = new LandingPageAssembler();
+        $html = '<dd class="author">Ann <span class="affiliation" style="display:none;">Uni A</span></dd>'
+            . '<ul class="editor-list"><li>Ed <span class="affiliation" style="display:none;">Uni E</span></li></ul>'
+            . '<dd class="author"><span class="has-ids">Org<span class="affiliation" style="display:none;">GND-ID: 1</span></span></dd>';
+
+        $this->assertSame(
+            '<dd class="author" tabindex="0">Ann <span class="affiliation" style="display:none;">Uni A</span></dd>'
+            . '<ul class="editor-list"><li tabindex="0">Ed <span class="affiliation" style="display:none;">Uni E</span></li></ul>'
+            . '<dd class="author"><span class="has-ids" tabindex="0">Org<span class="affiliation" style="display:none;">GND-ID: 1</span></span></dd>',
+            $assembler->makeAffiliationsFocusable($html)
+        );
+    }
+
+    /** Names without affiliation text stay out of the tab order. */
+    public function testEmptyAffiliationStaysUnfocusable()
+    {
+        $assembler = new LandingPageAssembler();
+        $html = '<dd class="author">Ann <span class="affiliation" style="display:none;"></span></dd>'
+            . '<ul><li>Plain item</li></ul>';
+
+        $this->assertSame($html, $assembler->makeAffiliationsFocusable($html));
+    }
+
+    /** The main title is the page heading: one h1 inside the title row, subtitle untouched. */
+    public function testMainTitleBecomesPageHeading()
+    {
+        $assembler = new LandingPageAssembler();
+        $html = '<dl><dt class="title">Titel</dt><dd class="title">Main &amp; title</dd>'
+            . '<dt class="subtitle">Untertitel</dt><dd class="subtitle">Sub</dd></dl>';
+
+        $this->assertSame(
+            '<dl><dt class="title">Titel</dt><dd class="title"><h1>Main &amp; title</h1></dd>'
+            . '<dt class="subtitle">Untertitel</dt><dd class="subtitle">Sub</dd></dl>',
+            $assembler->markTitleAsHeading($html)
+        );
+    }
+
+    /** Without a title row the markup stays as it is. */
+    public function testMarkTitleAsHeadingIgnoresHtmlWithoutTitle()
+    {
+        $assembler = new LandingPageAssembler();
+        $html = '<dl><dd class="author">A</dd></dl>';
+
+        $this->assertSame($html, $assembler->markTitleAsHeading($html));
+    }
+
     /** #2051: "Zweitveröffentlichung" sits right behind the doctype pill, in the same list. */
     public function testSecondaryPublicationPillFollowsDoctypePill()
     {

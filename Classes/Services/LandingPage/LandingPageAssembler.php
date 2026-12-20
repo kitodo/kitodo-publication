@@ -34,9 +34,11 @@ use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
  * LOC threshold; it was already at the ceiling before this change.
  * Splitting it (e.g. one assembler per legacy-PI-plugin area, matching the
  * docblock above) is a real fix but out of scope for a bug fix - own
- * follow-up.
+ * follow-up. The same split also fixes the public method count: one public
+ * method per legacy-plugin step is the shape of this class.
  *
  * @SuppressWarnings("PHPMD.ExcessiveClassLength")
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
  */
 class LandingPageAssembler
 {
@@ -649,6 +651,42 @@ class LandingPageAssembler
         }
 
         return $result;
+    }
+
+    /**
+     * Gives every name with a filled affiliation box a tab stop. The box shows
+     * on hover and on focus, so keyboard users reach it as well.
+     */
+    public function makeAffiliationsFocusable(string $metadataHtml): string
+    {
+        $filled = '(?=[^<]*<span class="affiliation"[^>]*>\s*[^<\s])';
+        $result = preg_replace(
+            [
+                '#<span class="has-ids"' . $filled . '#',
+                '#<(li|dd class="(?:author|editor)")([^>]*)>' . $filled . '#',
+            ],
+            [
+                '<span class="has-ids" tabindex="0"',
+                '<$1$2 tabindex="0">',
+            ],
+            $metadataHtml
+        );
+        return $result ?? $metadataHtml;
+    }
+
+    /**
+     * Wraps the main title in an h1, so the page has a heading for assistive
+     * technology. The title row comes from the tx_dpf_metadata wrap as a plain dd.
+     */
+    public function markTitleAsHeading(string $metadataHtml): string
+    {
+        $result = preg_replace(
+            '#<dd class="title">(.*?)</dd>#s',
+            '<dd class="title"><h1>$1</h1></dd>',
+            $metadataHtml,
+            1
+        );
+        return $result ?? $metadataHtml;
     }
 
     /**

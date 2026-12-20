@@ -92,7 +92,9 @@ class LandingPageController extends ActionController
         $hostUrl     = $assembler->getHostUrl($parentItems);
         $metadataResult = $assembler->getMetadataHtml($doc, $metadata, $this->settings, $hostUrl, $parentItems);
         $embargoInfo    = $assembler->getPublicIndexInfo($doc->recordId);
-        $metadataHtml   = $assembler->addSecondaryPublicationPill($metadataResult['html'], $embargoInfo);
+        $metadataHtml   = $assembler->makeAffiliationsFocusable($assembler->markTitleAsHeading(
+            $assembler->addSecondaryPublicationPill($metadataResult['html'], $embargoInfo)
+        ));
 
         $this->view->assignMultiple([
             'hasDocument'  => true,
