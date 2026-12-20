@@ -518,6 +518,48 @@ XML;
         $this->assertTrue((new LandingPageAssembler())->shouldNoindex($doc));
     }
 
+    private function titleXml(string $titleInfos): string
+    {
+        return <<<XML
+<?xml version="1.0"?>
+<mets:mets xmlns:mets="http://www.loc.gov/METS/" xmlns:mods="http://www.loc.gov/mods/v3" OBJID="x">
+    <mets:dmdSec ID="DMD_000">
+        <mets:mdWrap MDTYPE="MODS"><mets:xmlData><mods:mods>
+            {$titleInfos}
+            <mods:relatedItem type="host"><mods:titleInfo><mods:title>Host title</mods:title></mods:titleInfo></mods:relatedItem>
+        </mods:mods></mets:xmlData></mets:mdWrap>
+    </mets:dmdSec>
+</mets:mets>
+XML;
+    }
+
+    public function testMetaTagsTakeMainTitleFromModsAndSetPageTitle()
+    {
+        $GLOBALS['TSFE'] = new \stdClass();
+        $GLOBALS['TSFE']->page = ['title' => 'Landing Page'];
+        $doc = MetsDocument::fromXmlString($this->titleXml(
+            '<mods:titleInfo type="translated"><mods:title>Translated</mods:title></mods:titleInfo>'
+            . '<mods:titleInfo><mods:nonSort>Die</mods:nonSort><mods:title>Wundinfektion</mods:title></mods:titleInfo>'
+        ));
+
+        $tags = (new LandingPageAssembler())->getMetaTags($doc, [], []);
+
+        $this->assertSame(['Die Wundinfektion'], $tags['citation_title']);
+        $this->assertSame('Die Wundinfektion', $GLOBALS['TSFE']->page['title']);
+    }
+
+    public function testMetaTagsWithoutMainTitleKeepPageTitle()
+    {
+        $GLOBALS['TSFE'] = new \stdClass();
+        $GLOBALS['TSFE']->page = ['title' => 'Landing Page'];
+        $doc = MetsDocument::fromXmlString($this->titleXml(''));
+
+        $tags = (new LandingPageAssembler())->getMetaTags($doc, [], []);
+
+        $this->assertArrayNotHasKey('citation_title', $tags);
+        $this->assertSame('Landing Page', $GLOBALS['TSFE']->page['title']);
+    }
+
     /**
      * Migrated qucosa-* documents keep their collections in the techMD
      * section, not in the MODS extension (seen on qucosa-71397).

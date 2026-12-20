@@ -868,12 +868,6 @@ class LandingPageAssembler
             }
             $v = is_array($values) ? ($values[0] ?? null) : $values;
             switch ($indexName) {
-                case 'title':
-                    if ($v) {
-                        $out['citation_title'][] = $v;
-                        $GLOBALS['TSFE']->page['title'] = $v;
-                    }
-                    break;
                 case 'dateissued':
                     if ($v) {
                         $out['citation_online_date'][] = $this->safelyFormatDate('Y/m/d', (string)$v);
@@ -895,6 +889,12 @@ class LandingPageAssembler
                     }
                     break;
             }
+        }
+
+        $title = $this->getMainTitle($doc);
+        if ($title !== '') {
+            $out['citation_title'][] = $title;
+            $GLOBALS['TSFE']->page['title'] = $title;
         }
 
         // citation_pdf_url — one per downloadable attachment
@@ -921,6 +921,23 @@ class LandingPageAssembler
     // -------------------------------------------------------------------------
     // Private helpers
     // -------------------------------------------------------------------------
+
+    /**
+     * Main title (nonSort + title) straight from the MODS, so it does not
+     * depend on how the installation names its tx_dpf_metadata rows. Both
+     * languages show the same document title.
+     */
+    private function getMainTitle(MetsDocument $doc): string
+    {
+        $doc->mets->registerXPathNamespace('mods', 'http://www.loc.gov/mods/v3');
+        $nodes = $doc->mets->xpath('(//mods:mods/mods:titleInfo[not(@type)])[1]');
+        if (empty($nodes)) {
+            return '';
+        }
+        $nonSort = $this->firstXPathValue($nodes[0], 'mods:nonSort');
+        $title = $this->firstXPathValue($nodes[0], 'mods:title');
+        return trim(preg_replace('/\s+/', ' ', trim($nonSort . ' ' . $title)));
+    }
 
     private function getRawAttachments(MetsDocument $doc, string $fileGrp): array
     {
