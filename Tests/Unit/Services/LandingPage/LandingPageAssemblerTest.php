@@ -473,6 +473,48 @@ XML;
     }
 
     /**
+     * Reproduces ubl-pubman-671957: the METS disseminator adds a Fedora URL as
+     * "local" identifier to a series that has only an ISSN. A URL cannot be a
+     * landing page id (the route rejects "/" in qid and the page shows an
+     * error), so the item keeps its title and gets no link.
+     */
+    public function testGetParentItemsDoesNotLinkLocalIdentifierThatIsAUrl()
+    {
+        $xml = <<<XML
+<?xml version="1.0"?>
+<mets:mets xmlns:mets="http://www.loc.gov/METS/"
+           xmlns:mods="http://www.loc.gov/mods/v3"
+           xmlns:slub="http://slub-dresden.de/"
+           OBJID="qucosa:article">
+    <mets:dmdSec ID="DMD_000">
+        <mets:mdWrap MDTYPE="MODS">
+            <mets:xmlData>
+                <mods:mods>
+                    <mods:relatedItem type="series">
+                        <mods:titleInfo><mods:title>Jahrbuch</mods:title></mods:titleInfo>
+                        <mods:identifier type="issn">1863-1185</mods:identifier>
+                        <mods:identifier type="local">http://fedora.example:8080/fcrepo/rest/qucosa/1863-1185</mods:identifier>
+                    </mods:relatedItem>
+                </mods:mods>
+            </mets:xmlData>
+        </mets:mdWrap>
+    </mets:dmdSec>
+    <mets:structMap TYPE="LOGICAL">
+        <mets:div ID="LOG_0000" DMDID="DMD_000" TYPE="article"/>
+    </mets:structMap>
+</mets:mets>
+XML;
+        $doc = MetsDocument::fromXmlString($xml);
+        $assembler = new LandingPageAssembler();
+
+        $items = $assembler->getParentItems($doc, []);
+
+        $this->assertCount(1, $items);
+        $this->assertSame('Jahrbuch', $items[0]['title']);
+        $this->assertNull($items[0]['url']);
+    }
+
+    /**
      * Reproduces qucosa-14455: a relatedItem carrying neither a title nor any
      * identifier rendered as a visible empty <li> in the relations list.
      */

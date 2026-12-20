@@ -692,7 +692,9 @@ class LandingPageAssembler
      */
     private function buildRelatedItemUrl(ContentObjectRenderer $cObj, array $item, int $landingPage): ?string
     {
-        if ($item['type'] === 'local') {
+        // A "local" value with a slash is a path or URL, not a landing page id.
+        // The route rejects it and the whole page fails, so leave the item unlinked.
+        if ($item['type'] === 'local' && strpos($item['docId'], '/') === false) {
             // No 'useCacheHash' key here: it's not a real typoLink_URL() config
             // option in this TYPO3 version (only ever internally overwritten from
             // the current request's own cHash, never settable by a caller - see
