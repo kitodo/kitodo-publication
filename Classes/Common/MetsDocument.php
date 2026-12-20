@@ -93,6 +93,9 @@ class MetsDocument
      */
     protected static $registry = [];
 
+    /** @var int[] HTTP status per location (md5) whose METS failed to load */
+    protected static $loadFailures = [];
+
     /**
      * Get a document instance for the given METS URL.
      *
@@ -117,10 +120,33 @@ class MetsDocument
             }
         } catch (\Throwable $exception) {
             $instance = null;
+            self::$loadFailures[$key] = self::statusForLoadFailure($exception);
         }
 
         self::$registry[$key] = $instance;
         return $instance;
+    }
+
+    /**
+     * HTTP status for a page whose METS could not be loaded: 404 when the
+     * server rejected the request (unknown id), 503 for every other failure
+     * (outage, timeout), so a crawler does not drop a page for a passing error.
+     */
+    public static function statusForLoadFailure(\Throwable $exception): int
+    {
+        if ($exception instanceof \GuzzleHttp\Exception\ClientException) {
+            return 404;
+        }
+        return 503;
+    }
+
+    /**
+     * Status recorded by getInstance() for a location that failed to load,
+     * or 0 when no failure was recorded.
+     */
+    public static function getLoadFailureStatus(string $location): int
+    {
+        return self::$loadFailures[md5($location)] ?? 0;
     }
 
     /**

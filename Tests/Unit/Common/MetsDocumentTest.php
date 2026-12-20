@@ -140,4 +140,27 @@ XML;
         $this->assertIsArray($data);
         $this->assertArrayNotHasKey('language', $data);
     }
+
+    public function testLoadFailureStatusIs404ForAClientError()
+    {
+        $exception = new \GuzzleHttp\Exception\ClientException(
+            'Not found',
+            new \GuzzleHttp\Psr7\Request('GET', 'http://x.test/mets'),
+            new \GuzzleHttp\Psr7\Response(404)
+        );
+
+        $this->assertSame(404, MetsDocument::statusForLoadFailure($exception));
+    }
+
+    public function testLoadFailureStatusIs503ForAServerError()
+    {
+        $exception = new \GuzzleHttp\Exception\ServerException(
+            'Boom',
+            new \GuzzleHttp\Psr7\Request('GET', 'http://x.test/mets'),
+            new \GuzzleHttp\Psr7\Response(500)
+        );
+
+        $this->assertSame(503, MetsDocument::statusForLoadFailure($exception));
+        $this->assertSame(503, MetsDocument::statusForLoadFailure(new \RuntimeException('timeout')));
+    }
 }

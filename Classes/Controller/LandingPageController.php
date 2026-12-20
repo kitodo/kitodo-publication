@@ -19,8 +19,10 @@ use EWW\Dpf\Common\MetsDocument;
 use EWW\Dpf\Services\LandingPage\LandingPageAssembler;
 use TYPO3\CMS\Core\MetaTag\MetaTagManagerRegistry;
 use TYPO3\CMS\Core\Page\PageRenderer;
+use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Extbase\Mvc\Controller\ActionController;
+use TYPO3\CMS\Extbase\Mvc\Web\Response as WebResponse;
 use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
 
 /**
@@ -42,7 +44,7 @@ class LandingPageController extends ActionController
             : '';
 
         if (empty($qid) || !preg_match('/^[A-Za-z0-9_:-]+$/', $qid)) {
-            $this->view->assign('hasDocument', false);
+            $this->showNoDocument(404);
             return;
         }
 
@@ -70,7 +72,8 @@ class LandingPageController extends ActionController
         $doc = MetsDocument::getInstance($metsUrl);
 
         if ($doc === null || !$doc->ready) {
-            $this->view->assign('hasDocument', false);
+            // 404 for an unknown id, 503 for an outage, so a crawler keeps the page through a passing error.
+            $this->showNoDocument(MetsDocument::getLoadFailureStatus($metsUrl) ?: 503);
             return;
         }
 
@@ -80,20 +83,7 @@ class LandingPageController extends ActionController
         /** @var LandingPageAssembler $assembler */
         $assembler = GeneralUtility::makeInstance(LandingPageAssembler::class);
 
-        // Inject <meta> tags into <head>
-        /** @var PageRenderer $pageRenderer */
-        $pageRenderer = GeneralUtility::makeInstance(PageRenderer::class);
-        foreach ($assembler->getMetaTags($doc, $metadata, $this->settings) as $tagName => $values) {
-            foreach ($values as $value) {
-                $pageRenderer->addMetaTag(
-                    '<meta name="' . $tagName . '" content="' . htmlspecialchars((string)$value) . '">'
-                );
-            }
-        }
-
-        $this->addCanonicalLink($cObj, $pageRenderer, $doc->recordId);
-
-        $this->addRobotsMeta($assembler, $doc);
+        $this->addHeadTags($assembler, $cObj, $doc, $metadata);
 
         $parentItems = array_merge(
             $assembler->getParentItems($doc, $this->settings),
@@ -114,6 +104,31 @@ class LandingPageController extends ActionController
             'embargoInfo'  => $embargoInfo,
             'coinsHtml'    => $assembler->getCoinsHtml($metadata),
         ]);
+    }
+
+    /**
+     * Meta tags, robots, canonical and hreflang links of the landing page head.
+     *
+     * @param array<string,mixed> $metadata
+     */
+    private function addHeadTags(
+        LandingPageAssembler $assembler,
+        ContentObjectRenderer $cObj,
+        MetsDocument $doc,
+        array $metadata
+    ): void {
+        /** @var PageRenderer $pageRenderer */
+        $pageRenderer = GeneralUtility::makeInstance(PageRenderer::class);
+        foreach ($assembler->getMetaTags($doc, $metadata, $this->settings) as $tagName => $values) {
+            foreach ($values as $value) {
+                $pageRenderer->addMetaTag(
+                    '<meta name="' . $tagName . '" content="' . htmlspecialchars((string)$value) . '">'
+                );
+            }
+        }
+
+        $this->addCanonicalLink($cObj, $pageRenderer, $doc->recordId);
+        $this->addRobotsMeta($assembler, $doc);
     }
 
     /**
@@ -146,6 +161,7 @@ class LandingPageController extends ActionController
         if (empty($recordId)) {
             return;
         }
+        $recordId = LandingPageAssembler::canonicalRecordId($recordId);
         $canonicalUrl = $cObj->typoLink_URL([
             'parameter'        => $GLOBALS['TSFE']->id,
             'additionalParams' => '&tx_dpf_landingpage[qid]=' . rawurlencode($recordId),
@@ -160,5 +176,47 @@ class LandingPageController extends ActionController
         $pageRenderer->addHeaderData(
             '<link rel="canonical" href="' . htmlspecialchars($canonicalUrl) . '">'
         );
+        $this->addAlternateLinks($cObj, $pageRenderer, $recordId);
+    }
+
+    /**
+     * hreflang links to every enabled site language. The core SEO extension
+     * is not installed, so TYPO3 does not write them for a plugin page.
+     */
+    private function addAlternateLinks(ContentObjectRenderer $cObj, PageRenderer $pageRenderer, string $recordId): void
+    {
+        $site = $GLOBALS['TYPO3_REQUEST'] ? $GLOBALS['TYPO3_REQUEST']->getAttribute('site') : null;
+        if (!$site instanceof Site) {
+            return;
+        }
+        $urls = [];
+        $defaultUrl = '';
+        foreach ($site->getLanguages() as $language) {
+            if (!$language->isEnabled()) {
+                continue;
+            }
+            $url = preg_replace('/[?&]cHash=[^&]*/', '', $cObj->typoLink_URL([
+                'parameter'        => $GLOBALS['TSFE']->id,
+                'additionalParams' => '&tx_dpf_landingpage[qid]=' . rawurlencode($recordId),
+                'forceAbsoluteUrl' => true,
+                'useCacheHash'     => 0,
+                'language'         => $language->getLanguageId(),
+            ]));
+            $urls[$language->getHreflang()] = $url;
+            if ($language->getLanguageId() === $site->getDefaultLanguage()->getLanguageId()) {
+                $defaultUrl = $url;
+            }
+        }
+        foreach (LandingPageAssembler::buildAlternateLinkTags($urls, $defaultUrl) as $tag) {
+            $pageRenderer->addHeaderData($tag);
+        }
+    }
+
+    private function showNoDocument(int $status): void
+    {
+        if ($this->response instanceof WebResponse) {
+            $this->response->setStatus($status);
+        }
+        $this->view->assign('hasDocument', false);
     }
 }

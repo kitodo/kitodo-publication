@@ -560,6 +560,146 @@ XML;
         $this->assertSame('Landing Page', $GLOBALS['TSFE']->page['title']);
     }
 
+    public function testCanonicalRecordIdIsLowerCase()
+    {
+        $this->assertSame('ubl-pubman-672628', LandingPageAssembler::canonicalRecordId(' UBL-PUBMAN-672628 '));
+        $this->assertSame('qucosa-71397', LandingPageAssembler::canonicalRecordId('qucosa-71397'));
+    }
+
+    public function testAlternateLinkTagsListEachLanguageAndXDefault()
+    {
+        $tags = LandingPageAssembler::buildAlternateLinkTags(
+            ['de-DE' => 'https://x.test/landing-page/a', 'en-GB' => 'https://x.test/en/landing-page/a'],
+            'https://x.test/landing-page/a'
+        );
+
+        $this->assertSame([
+            '<link rel="alternate" hreflang="de-DE" href="https://x.test/landing-page/a">',
+            '<link rel="alternate" hreflang="en-GB" href="https://x.test/en/landing-page/a">',
+            '<link rel="alternate" hreflang="x-default" href="https://x.test/landing-page/a">',
+        ], $tags);
+    }
+
+    public function testAlternateLinkTagsAreEmptyForASingleLanguage()
+    {
+        $this->assertSame([], LandingPageAssembler::buildAlternateLinkTags(['de-DE' => 'https://x.test/a'], 'https://x.test/a'));
+    }
+
+    private function modsXml(string $modsInner): string
+    {
+        return <<<XML
+<?xml version="1.0"?>
+<mets:mets xmlns:mets="http://www.loc.gov/METS/" xmlns:mods="http://www.loc.gov/mods/v3" OBJID="x">
+    <mets:dmdSec ID="DMD_000">
+        <mets:mdWrap MDTYPE="MODS"><mets:xmlData><mods:mods>
+            {$modsInner}
+            <mods:relatedItem type="host">
+                <mods:originInfo><mods:dateIssued>1999</mods:dateIssued></mods:originInfo>
+                <mods:abstract type="summary" lang="ger">Host abstract</mods:abstract>
+            </mods:relatedItem>
+        </mods:mods></mets:xmlData></mets:mdWrap>
+    </mets:dmdSec>
+</mets:mets>
+XML;
+    }
+
+    public function testPublicationDateFallsBackToModsDateIssued()
+    {
+        $GLOBALS['TSFE'] = new \stdClass();
+        $GLOBALS['TSFE']->page = [];
+        $doc = MetsDocument::fromXmlString($this->modsXml(
+            '<mods:originInfo><mods:dateIssued encoding="iso8601">2020-07-03</mods:dateIssued></mods:originInfo>'
+        ));
+
+        $tags = (new LandingPageAssembler())->getMetaTags($doc, [], []);
+
+        $this->assertSame(['2020'], $tags['citation_publication_date']);
+    }
+
+    public function testPublicationDateKeyWinsOverMods()
+    {
+        $GLOBALS['TSFE'] = new \stdClass();
+        $GLOBALS['TSFE']->page = [];
+        $doc = MetsDocument::fromXmlString($this->modsXml(
+            '<mods:originInfo><mods:dateIssued>2020-07-03</mods:dateIssued></mods:originInfo>'
+        ));
+
+        $tags = (new LandingPageAssembler())->getMetaTags($doc, ['publication_date' => ['2018-01-01']], []);
+
+        $this->assertSame(['2018'], $tags['citation_publication_date']);
+    }
+
+    public function testAuthorsFallBackToEditorsWhenThereIsNoAuthor()
+    {
+        $GLOBALS['TSFE'] = new \stdClass();
+        $GLOBALS['TSFE']->page = [];
+        $doc = MetsDocument::fromXmlString($this->modsXml(
+            '<mods:name type="personal"><mods:role><mods:roleTerm type="code" authority="marcrelator">edt</mods:roleTerm></mods:role>'
+            . '<mods:namePart type="given">Martin</mods:namePart><mods:namePart type="family">Wieser</mods:namePart></mods:name>'
+            . '<mods:name type="corporate"><mods:namePart>Some Library</mods:namePart>'
+            . '<mods:role><mods:roleTerm type="code" authority="marcrelator">pbl</mods:roleTerm></mods:role></mods:name>'
+        ));
+
+        $tags = (new LandingPageAssembler())->getMetaTags($doc, [], []);
+
+        $this->assertSame(['Martin Wieser'], $tags['citation_author']);
+    }
+
+    public function testAuthorKeysWinOverModsEditors()
+    {
+        $GLOBALS['TSFE'] = new \stdClass();
+        $GLOBALS['TSFE']->page = [];
+        $doc = MetsDocument::fromXmlString($this->modsXml(
+            '<mods:name type="personal"><mods:role><mods:roleTerm type="code" authority="marcrelator">edt</mods:roleTerm></mods:role>'
+            . '<mods:namePart type="given">Martin</mods:namePart><mods:namePart type="family">Wieser</mods:namePart></mods:name>'
+        ));
+
+        $tags = (new LandingPageAssembler())->getMetaTags($doc, ['author1' => ['Stefanie Kade']], []);
+
+        $this->assertSame(['Stefanie Kade'], $tags['citation_author']);
+    }
+
+    public function testDescriptionComesFromModsAbstractInPageLanguage()
+    {
+        $GLOBALS['TSFE'] = new \stdClass();
+        $GLOBALS['TSFE']->page = [];
+        $GLOBALS['TSFE']->lang = 'en';
+        $doc = MetsDocument::fromXmlString($this->modsXml(
+            '<mods:abstract type="summary" lang="ger">Deutsche <b>Zusammenfassung</b></mods:abstract>'
+            . '<mods:abstract type="summary" lang="eng">English   summary</mods:abstract>'
+        ));
+
+        $tags = (new LandingPageAssembler())->getMetaTags($doc, [], []);
+
+        $this->assertSame(['English summary'], $tags['description']);
+    }
+
+    public function testDescriptionFallsBackToTheOtherLanguage()
+    {
+        $GLOBALS['TSFE'] = new \stdClass();
+        $GLOBALS['TSFE']->page = [];
+        $GLOBALS['TSFE']->lang = 'en';
+        $doc = MetsDocument::fromXmlString($this->modsXml(
+            '<mods:abstract type="summary" lang="ger">Nur deutsch</mods:abstract>'
+        ));
+
+        $tags = (new LandingPageAssembler())->getMetaTags($doc, [], []);
+
+        $this->assertSame(['Nur deutsch'], $tags['description']);
+    }
+
+    public function testNoDescriptionWithoutAbstractOnTheDocument()
+    {
+        $GLOBALS['TSFE'] = new \stdClass();
+        $GLOBALS['TSFE']->page = [];
+        $GLOBALS['TSFE']->lang = 'de';
+        $doc = MetsDocument::fromXmlString($this->modsXml(''));
+
+        $tags = (new LandingPageAssembler())->getMetaTags($doc, [], []);
+
+        $this->assertArrayNotHasKey('description', $tags);
+    }
+
     /**
      * Migrated qucosa-* documents keep their collections in the techMD
      * section, not in the MODS extension (seen on qucosa-71397).

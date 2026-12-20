@@ -897,6 +897,8 @@ class LandingPageAssembler
             $GLOBALS['TSFE']->page['title'] = $title;
         }
 
+        $this->addModsFallbackMetaTags($doc, $out, $lang);
+
         // citation_pdf_url — one per downloadable attachment
         if (!empty($fileGrp)) {
             $cObj        = GeneralUtility::makeInstance(ContentObjectRenderer::class);
@@ -921,6 +923,104 @@ class LandingPageAssembler
     // -------------------------------------------------------------------------
     // Private helpers
     // -------------------------------------------------------------------------
+
+    /**
+     * Canonical landing page id: lower case, like the public index id and
+     * the Fedora object id. The METS OBJID of some documents is the upper
+     * case process number, and that form does not resolve in Fedora.
+     */
+    public static function canonicalRecordId(string $recordId): string
+    {
+        return strtolower(trim($recordId));
+    }
+
+    /**
+     * <link rel="alternate" hreflang> tags, one per language plus x-default.
+     * Empty for a single language, where the tags would add nothing.
+     *
+     * @param array<string,string> $urlsByHreflang
+     * @return string[]
+     */
+    public static function buildAlternateLinkTags(array $urlsByHreflang, string $defaultUrl): array
+    {
+        if (count($urlsByHreflang) < 2) {
+            return [];
+        }
+        $tags = [];
+        foreach ($urlsByHreflang as $hreflang => $url) {
+            $tags[] = '<link rel="alternate" hreflang="' . htmlspecialchars((string)$hreflang) . '" href="' . htmlspecialchars($url) . '">';
+        }
+        $tags[] = '<link rel="alternate" hreflang="x-default" href="' . htmlspecialchars($defaultUrl) . '">';
+        return $tags;
+    }
+
+    /**
+     * Fills tags the configured metadata rows did not give, straight from the
+     * MODS: publication year, editors when there is no author, and the
+     * abstract in the page language (other language as fallback). Only the
+     * document's own mods:mods children count, not host relatedItems.
+     *
+     * @param array<string,string[]> $out
+     */
+    private function addModsFallbackMetaTags(MetsDocument $doc, array &$out, string $lang): void
+    {
+        $doc->mets->registerXPathNamespace('mods', 'http://www.loc.gov/mods/v3');
+
+        if (empty($out['citation_publication_date'])) {
+            $this->addModsPublicationYear($doc, $out);
+        }
+        if (empty($out['citation_author'])) {
+            $this->addModsEditors($doc, $out);
+        }
+        if (empty($out['description'])) {
+            $this->addModsAbstract($doc, $out, $lang);
+        }
+    }
+
+    /** @param array<string,string[]> $out */
+    private function addModsPublicationYear(MetsDocument $doc, array &$out): void
+    {
+        $nodes = $doc->mets->xpath('(//mods:mods/mods:originInfo/mods:dateIssued)[1]');
+        $issued = empty($nodes) ? '' : trim((string)$nodes[0]);
+        if ($issued !== '') {
+            $out['citation_publication_date'][] = $this->safelyFormatDate('Y', $issued);
+        }
+    }
+
+    /** @param array<string,string[]> $out */
+    private function addModsEditors(MetsDocument $doc, array &$out): void
+    {
+        $editors = $doc->mets->xpath('//mods:mods/mods:name[@type="personal"][mods:role/mods:roleTerm="edt"]');
+        foreach ((array)$editors as $editor) {
+            $name = trim(
+                $this->firstXPathValue($editor, 'mods:namePart[@type="given"]')
+                . ' ' . $this->firstXPathValue($editor, 'mods:namePart[@type="family"]')
+            );
+            if ($name !== '') {
+                $out['citation_author'][] = $name;
+            }
+        }
+    }
+
+    /** @param array<string,string[]> $out */
+    private function addModsAbstract(MetsDocument $doc, array &$out, string $lang): void
+    {
+        $order = $lang === 'en' ? ['eng', 'ger'] : ['ger', 'eng'];
+        foreach ($order as $abstractLang) {
+            $nodes = $doc->mets->xpath(
+                '(//mods:mods/mods:abstract[@type="summary"][@lang="' . $abstractLang . '"])[1]'
+            );
+            if (empty($nodes)) {
+                continue;
+            }
+            $text = html_entity_decode(strip_tags($nodes[0]->asXML()), ENT_QUOTES | ENT_XML1, 'UTF-8');
+            $text = trim(preg_replace('/\s+/', ' ', $text));
+            if ($text !== '') {
+                $out['description'][] = $text;
+                return;
+            }
+        }
+    }
 
     /**
      * Main title (nonSort + title) straight from the MODS, so it does not
