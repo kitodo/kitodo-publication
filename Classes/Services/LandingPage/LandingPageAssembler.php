@@ -673,6 +673,36 @@ class LandingPageAssembler
     }
 
     /**
+     * True when the document is not in the "fulltext" collection. The page
+     * stays reachable by direct link but must stay out of search engines,
+     * because the sitemap and the public index list only fulltext documents.
+     * Reads the document's own collections from the METS, so it needs no
+     * index lookup and cannot flip on an Elasticsearch outage.
+     */
+    public function shouldNoindex(MetsDocument $doc): bool
+    {
+        $doc->mets->registerXPathNamespace('mods', 'http://www.loc.gov/mods/v3');
+        $doc->mets->registerXPathNamespace('slub', 'http://slub-dresden.de/');
+        $doc->mets->registerXPathNamespace('mets', 'http://www.loc.gov/METS/');
+        // New documents keep their collections in the MODS extension, migrated
+        // ones in the techMD section. A host relatedItem has its own extension
+        // and is not matched by either path.
+        $collections = $doc->mets->xpath(
+            '//mods:mods/mods:extension/slub:info/slub:collections/slub:collection'
+            . ' | //mets:techMD//slub:info/slub:collections/slub:collection'
+        );
+        if (!is_array($collections)) {
+            return true;
+        }
+        foreach ($collections as $collection) {
+            if (trim((string)$collection) === 'fulltext') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Document type from the top-level logical div of the METS structMap.
      */
     private function getDocumentType(MetsDocument $doc): string

@@ -472,6 +472,98 @@ XML;
         $this->assertEquals('Journal', $items[0]['title']);
     }
 
+    private function collectionsXml(string $collectionsInner): string
+    {
+        $extension = $collectionsInner === ''
+            ? ''
+            : '<mods:extension><slub:info><slub:collections>' . $collectionsInner . '</slub:collections></slub:info></mods:extension>';
+        return <<<XML
+<?xml version="1.0"?>
+<mets:mets xmlns:mets="http://www.loc.gov/METS/"
+           xmlns:mods="http://www.loc.gov/mods/v3"
+           xmlns:slub="http://slub-dresden.de/"
+           OBJID="ubl-pubman-1">
+    <mets:dmdSec ID="DMD_000">
+        <mets:mdWrap MDTYPE="MODS">
+            <mets:xmlData>
+                <mods:mods>
+                    {$extension}
+                    <mods:relatedItem type="host">
+                        <mods:extension><slub:info><slub:collections><slub:collection>fulltext</slub:collection></slub:collections></slub:info></mods:extension>
+                    </mods:relatedItem>
+                </mods:mods>
+            </mets:xmlData>
+        </mets:mdWrap>
+    </mets:dmdSec>
+    <mets:structMap TYPE="LOGICAL">
+        <mets:div ID="LOG_0000" DMDID="DMD_000" TYPE="article"/>
+    </mets:structMap>
+</mets:mets>
+XML;
+    }
+
+    public function testDocumentInFulltextCollectionIsIndexable()
+    {
+        $doc = MetsDocument::fromXmlString($this->collectionsXml(
+            '<slub:collection>fis_extern</slub:collection><slub:collection>fulltext</slub:collection>'
+        ));
+
+        $this->assertFalse((new LandingPageAssembler())->shouldNoindex($doc));
+    }
+
+    public function testDocumentOutsideFulltextCollectionIsNoindex()
+    {
+        $doc = MetsDocument::fromXmlString($this->collectionsXml('<slub:collection>fis_ULaffiliated</slub:collection>'));
+
+        $this->assertTrue((new LandingPageAssembler())->shouldNoindex($doc));
+    }
+
+    /**
+     * Migrated qucosa-* documents keep their collections in the techMD
+     * section, not in the MODS extension (seen on qucosa-71397).
+     */
+    public function testMigratedDocumentWithFulltextInTechMdIsIndexable()
+    {
+        $xml = <<<XML
+<?xml version="1.0"?>
+<mets:mets xmlns:mets="http://www.loc.gov/METS/"
+           xmlns:mods="http://www.loc.gov/mods/v3"
+           OBJID="qucosa-71397">
+    <mets:dmdSec ID="DMD_000">
+        <mets:mdWrap MDTYPE="MODS"><mets:xmlData><mods:mods/></mets:xmlData></mets:mdWrap>
+    </mets:dmdSec>
+    <mets:amdSec ID="AMD_000">
+        <mets:techMD ID="TECH_000">
+            <mets:mdWrap MDTYPE="OTHER">
+                <mets:xmlData>
+                    <info xmlns="http://slub-dresden.de/">
+                        <documentType>doctoral_thesis</documentType>
+                        <collections><collection>fulltext</collection></collections>
+                    </info>
+                </mets:xmlData>
+            </mets:mdWrap>
+        </mets:techMD>
+    </mets:amdSec>
+    <mets:structMap TYPE="LOGICAL">
+        <mets:div ID="LOG_0000" DMDID="DMD_000" TYPE="doctoral_thesis"/>
+    </mets:structMap>
+</mets:mets>
+XML;
+
+        $this->assertFalse((new LandingPageAssembler())->shouldNoindex(MetsDocument::fromXmlString($xml)));
+    }
+
+    /**
+     * A host relatedItem in the fulltext collection must not make the
+     * document itself indexable: only the document's own collections count.
+     */
+    public function testDocumentWithoutOwnCollectionsIsNoindexEvenIfHostHasFulltext()
+    {
+        $doc = MetsDocument::fromXmlString($this->collectionsXml(''));
+
+        $this->assertTrue((new LandingPageAssembler())->shouldNoindex($doc));
+    }
+
     /**
      * Reproduces ubl-pubman-671957: the METS disseminator adds a Fedora URL as
      * "local" identifier to a series that has only an ISSN. A URL cannot be a

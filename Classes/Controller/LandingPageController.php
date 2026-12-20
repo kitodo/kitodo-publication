@@ -17,6 +17,7 @@ namespace EWW\Dpf\Controller;
 
 use EWW\Dpf\Common\MetsDocument;
 use EWW\Dpf\Services\LandingPage\LandingPageAssembler;
+use TYPO3\CMS\Core\MetaTag\MetaTagManagerRegistry;
 use TYPO3\CMS\Core\Page\PageRenderer;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Extbase\Mvc\Controller\ActionController;
@@ -92,6 +93,8 @@ class LandingPageController extends ActionController
 
         $this->addCanonicalLink($cObj, $pageRenderer, $doc->recordId);
 
+        $this->addRobotsMeta($assembler, $doc);
+
         $parentItems = array_merge(
             $assembler->getParentItems($doc, $this->settings),
             $assembler->getSequenceItems($doc, $this->settings)
@@ -111,6 +114,20 @@ class LandingPageController extends ActionController
             'embargoInfo'  => $embargoInfo,
             'coinsHtml'    => $assembler->getCoinsHtml($metadata),
         ]);
+    }
+
+    /**
+     * Documents outside the "fulltext" collection stay reachable by direct
+     * link but are kept out of search engines.
+     */
+    private function addRobotsMeta(LandingPageAssembler $assembler, MetsDocument $doc): void
+    {
+        if ($assembler->shouldNoindex($doc)) {
+            // Replace the site-wide "index, follow" instead of adding a second robots tag.
+            GeneralUtility::makeInstance(MetaTagManagerRegistry::class)
+                ->getManagerForProperty('robots')
+                ->addProperty('robots', 'noindex', [], true);
+        }
     }
 
     /**
