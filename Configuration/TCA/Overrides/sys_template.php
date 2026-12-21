@@ -27,3 +27,9 @@ if (!defined('TYPO3_MODE')) {
     'Configuration/TypoScript/Api',
     'Kitodo Publication API'
 );
+
+\TYPO3\CMS\Core\Utility\ExtensionManagementUtility::addStaticFile(
+    'dpf',
+    'Configuration/TypoScript/Backoffice',
+    'Kitodo Publication Backoffice'
+);

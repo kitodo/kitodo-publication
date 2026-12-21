@@ -244,36 +244,6 @@ plugin.tx_dpf_backoffice {
 	}
 }
 
-page.includeCSS.tx_dpf = EXT:dpf/Resources/Public/CSS/kitodopublication.css
-page.includeCSS.tx_dpf_backoffice = EXT:dpf/Resources/Public/CSS/backoffice.css
-page.includeCSS.tx_dpf_jquery_ui_css = EXT:dpf/Resources/Public/CSS/jquery-ui.css
-page.includeCSS.tx_dpf_jquery_ui_css_structure = EXT:dpf/Resources/Public/CSS/jquery-ui.structure.css
-page.includeCSS.select2 = EXT:dpf/Resources/Public/JavaScript/select2/select2.min.css
-
-page.includeCSS.fontawesome = EXT:dpf/Resources/Public/CSS/fontawesome/css/all.css
-page.includeCSS.markdown = EXT:dpf/Resources/Public/JavaScript/editormd/css/editormd.css
-
-page.includeJS.babel = https://unpkg.com/@babel/standalone/babel.min.js
-page.includeJS.tx_dpf_jquery = EXT:dpf/Resources/Public/JavaScript/jQuery.min.js
-page.includeJS.tx_dpf_jquery_ui = EXT:dpf/Resources/Public/JavaScript/jquery-ui.min.js
-page.includeJSFooter.tx_dpf_moment = EXT:dpf/Resources/Public/JavaScript/moment-with-locales.min.js
-page.includeJSFooter.tx_dpf_pooper = https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.12.9/umd/popper.min.js
-page.includeJSFooter.tx_dpf_bootstrap = EXT:dpf/Resources/Public/JavaScript/bootstrap.min.js
-page.includeJSFooter.tx_dpf_bootstrap_datepicker = EXT:dpf/Resources/Public/JavaScript/bootstrap-datetimepicker-4_17_47.min.js
-#page.includeJSFooter.tx_dpf_bootstrap_autocomplete = https://cdn.jsdelivr.net/gh/xcash/bootstrap-autocomplete@v2.3.7/dist/latest/bootstrap-autocomplete.min.js
-page.includeJSFooter.tx_dpf_custom_file_input = EXT:dpf/Resources/Public/JavaScript/bs-custom-file-input.min.js
-page.includeJSFooter.tx_dpfFilesaver = EXT:dpf/Resources/Public/JavaScript/FileSaver/FileSaver.min.js
-
-page.includeJSFooter.tx_dpf_form_validators = EXT:dpf/Resources/Public/JavaScript/formvalidators.js
-page.includeJSFooter.tx_dpf_main = EXT:dpf/Resources/Public/JavaScript/kitodopublication.js
-page.includeJSFooter.select2 = EXT:dpf/Resources/Public/JavaScript/select2/select2.min.js
-page.includeJSFooter.doubleScroll = EXT:dpf/Resources/Public/JavaScript/jquery.doubleScroll.js
-
-page.includeJSFooter.markdown = EXT:dpf/Resources/Public/JavaScript/editormd/editormd.min.js
-page.includeJSFooter.markdown_lang = EXT:dpf/Resources/Public/JavaScript/editormd/languages/en.js
-page.includeJSFooter.markdown_load = EXT:dpf/Resources/Public/JavaScript/mdeditor.js
-
-
 #Define ajax page type
 ajax_page = PAGE
 ajax_page {
@@ -331,10 +301,19 @@ rest_api {
   10 < tt_content.list.20.dpf_rest_api
 }
 
-lib.feUsername = TEXT
+# First and last name, the username if both are empty
+lib.feUsername = COA
 lib.feUsername {
-	insertData = 1
-	value = {TSFE:fe_user|user|username}
+	10 = TEXT
+	10.data = TSFE:fe_user|user|first_name
+	10.noTrimWrap = || |
+	20 = TEXT
+	20.data = TSFE:fe_user|user|last_name
+	stdWrap {
+		trim = 1
+		ifEmpty.data = TSFE:fe_user|user|username
+		htmlSpecialChars = 1
+	}
 }
 
 
