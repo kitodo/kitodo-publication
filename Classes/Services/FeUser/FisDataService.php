@@ -5,9 +5,17 @@ use Httpful\Request;
 
 class FisDataService extends AbstractDataService
 {
+    /**
+     * Limit for one FIS request. The backoffice list waits for it on every page load.
+     *
+     * @var int
+     */
+    protected $timeoutSeconds = 3;
+
     public function getPersonData($id) {
         try {
             $response = Request::post($this->getApiUrl())
+                ->timeout($this->timeoutSeconds)
                 ->body($this->getPersonRequestBody($id))
                 ->send();
 
@@ -32,6 +40,7 @@ class FisDataService extends AbstractDataService
     public function searchPersonRequest($searchTerm) {
         try {
             $response = Request::post($this->getApiUrl())
+                ->timeout($this->timeoutSeconds)
                 ->body($this->getSearchPersonBody($searchTerm))
                 ->send();
 
@@ -44,6 +53,7 @@ class FisDataService extends AbstractDataService
     public function getProjectData($id) {
         try {
             $response = Request::post($this->getApiUrl())
+                ->timeout($this->timeoutSeconds)
                 ->body($this->getProjectRequestBody($id))
                 ->send();
             if (sizeof($response->body->data->projekte->entries) === 1) {
@@ -58,6 +68,7 @@ class FisDataService extends AbstractDataService
     public function searchProjectRequest($searchTerm) {
         try {
             $response = Request::post($this->getApiUrl())
+                ->timeout($this->timeoutSeconds)
                 ->body($this->getSearchProjectBody($searchTerm))
                 ->send();
             return $response->body->data->projekte;
@@ -69,6 +80,7 @@ class FisDataService extends AbstractDataService
     public function getOrganisationData($id) {
         try {
             $response = Request::post($this->getApiUrl())
+                ->timeout($this->timeoutSeconds)
                 ->body($this->getOrgaRequestBody($id))
                 ->send();
 
@@ -90,6 +102,7 @@ class FisDataService extends AbstractDataService
     public function searchOrganisationRequest($searchTerm) {
         try {
             $response = Request::post($this->getApiUrl())
+                ->timeout($this->timeoutSeconds)
                 ->body($this->getSearchOrgaBody($searchTerm))
                 ->send();
 
