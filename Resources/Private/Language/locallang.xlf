@@ -29,6 +29,9 @@
 			<trans-unit id="config.fedoraCollectionNamespace" approved="yes">
 				<source>Collection namespace</source>
 			</trans-unit>
+			<trans-unit id="config.internalIps" approved="yes">
+				<source>Internal client addresses (comma separated, CIDR allowed). Documents outside the fulltext collection are served only to these clients and to preview links.</source>
+			</trans-unit>
 			<trans-unit id="config.swordCollectionNamespace" approved="yes">
 				<source>Collection namespace</source>
 			</trans-unit>

@@ -19,6 +19,7 @@ namespace EWW\Dpf\Controller;
 
 use DOMDocument;
 use EWW\Dpf\Configuration\ClientConfigurationManager;
+use EWW\Dpf\Security\CollectionAccess;
 use EWW\Dpf\Security\PreviewToken;
 use EWW\Dpf\Domain\Repository\DocumentRepository;
 use EWW\Dpf\Domain\Workflow\DocumentWorkflow;
@@ -181,12 +182,14 @@ class GetFileController extends ActionController
                 throw new Exception($exception->getMessage(), $exception->getCode(), $exception);
             }
             $this->assertStatusOk($response, $uri);
+            $metsXml = $response->getBody()->getContents();
+            $this->assertMayView($metsXml, $qid, $deliverInactive);
             $this->copyOrSetHeader($response,
                 'Content-Disposition',
                 'attachment; filename="' . str_replace([':'], "-", "$qid-mets.xml") . '"');
             $this->copyOrSetHeader($response, 'Content-Type', 'application/mets+xml');
             $this->copyOrSetHeader($response, 'Content-Length');
-            $this->response->setContent($response->getBody());
+            $this->response->setContent($metsXml);
         } else {
             $document = $this->documentRepository->findByIdentifier($qid);
             if ($document === null) {
@@ -200,6 +203,7 @@ class GetFileController extends ActionController
                 throw new ForbiddenException(sprintf("Access to requested document %s is not permitted", $qid), 403);
             }
             $xml = (new XSLTransformator)->getTransformedOutputXML($document);
+            $this->assertMayView($xml, $qid, $deliverInactive);
             $this->response->setHeader(
                 'Content-Disposition',
                 'attachment; filename="' . str_replace([':'], "-", "$qid-mets.xml") . '"');
@@ -422,6 +426,47 @@ class GetFileController extends ActionController
 
 
     /**
+     * Answer 404 for a document outside the "fulltext" collection, unless the
+     * caller is an internal client or carries a valid preview token. 404 hides
+     * that the document exists.
+     *
+     * @param string $metsXml METS of the requested document
+     * @param string $qid Document identifier the token must be bound to
+     * @param string $givenToken HMAC preview token from the request
+     * @throws Exception 404 if the caller may not see the document
+     */
+    private function assertMayView(string $metsXml, string $qid, string $givenToken = ''): void
+    {
+        $allowed = CollectionAccess::mayView(
+            CollectionAccess::isFulltextXml($metsXml),
+            CollectionAccess::currentClientIsInternal(),
+            $this->isValidToken($givenToken, $qid)
+        );
+        if (!$allowed) {
+            throw new Exception('Document not found', 404);
+        }
+    }
+
+    /**
+     * Fetch the METS of a remote document from the METS dissemination service.
+     *
+     * @param string $objectIdentifier Fedora object identifier
+     * @return string METS XML
+     * @throws Exception If the service does not answer with status 200
+     */
+    private function fetchMetsXml(string $objectIdentifier): string
+    {
+        $uri = $this->metsUriFor($objectIdentifier);
+        try {
+            $response = (new Client())->get($uri);
+        } catch (GuzzleException $exception) {
+            throw new Exception($exception->getMessage(), $exception->getCode(), $exception);
+        }
+        $this->assertStatusOk($response, $uri);
+        return $response->getBody()->getContents();
+    }
+
+    /**
      * Return the METS Dissemination URI for the given resource identifier.
      *
      * The URI is calculated from the configured METS URI template.
@@ -495,6 +540,7 @@ class GetFileController extends ActionController
         }
 
         $metsUri = $this->metsUriFor($objectIdentifier);
+        $this->assertMayView($this->fetchMetsXml($objectIdentifier), $qid);
         $zipUri = str_replace('$metsUri', rawurlencode($metsUri), $this->zipUriTemplate);
         try {
             $response = (new Client())->get($zipUri);
@@ -538,6 +584,7 @@ class GetFileController extends ActionController
             }
             $this->assertStatusOk($response, $uri);
             $metsXml = $response->getBody()->getContents();
+            $this->assertMayView($metsXml, $qid);
         } else {
             $document = $this->documentRepository->findByIdentifier($qid);
             if ($document === null) {
@@ -551,6 +598,7 @@ class GetFileController extends ActionController
                 throw new ForbiddenException(sprintf("Access to requested document %s is not permitted", $qid), 403);
             }
             $metsXml = (new XSLTransformator)->getTransformedOutputXML($document);
+            $this->assertMayView($metsXml, $qid);
         }
 
         $dataCiteXml = DataCiteXml::convertFromMetsXml($metsXml);
@@ -604,6 +652,7 @@ class GetFileController extends ActionController
             if (!$this->canProceedWithStateForFileDelivery($state, $qid, $deliverInactive)) {
                 throw new ForbiddenException(sprintf("Access to requested document %s is not permitted", $qid), 403);
             }
+            $this->assertMayView($this->fetchMetsXml($objectIdentifier), $qid, $deliverInactive);
             $resourceUri = $this->resourcePathFor($objectIdentifier, $attachment);
             $client = $this->getAuthenticatedFedoraClient();
             try {

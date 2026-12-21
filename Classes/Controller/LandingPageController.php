@@ -16,6 +16,8 @@ namespace EWW\Dpf\Controller;
  */
 
 use EWW\Dpf\Common\MetsDocument;
+use EWW\Dpf\Security\CollectionAccess;
+use EWW\Dpf\Security\PreviewToken;
 use EWW\Dpf\Services\LandingPage\LandingPageAssembler;
 use TYPO3\CMS\Core\MetaTag\MetaTagManagerRegistry;
 use TYPO3\CMS\Core\Page\PageRenderer;
@@ -53,6 +55,7 @@ class LandingPageController extends ActionController
 
         $additionalParams = '&tx_dpf_getfile[qid]=' . rawurlencode($qid) . '&tx_dpf_getfile[action]=mets';
 
+        $token = '';
         if ($this->request->hasArgument('deliverInactive')) {
             $token = (string)$this->request->getArgument('deliverInactive');
             if (!empty($token)) {
@@ -74,6 +77,12 @@ class LandingPageController extends ActionController
         if ($doc === null || !$doc->ready) {
             // 404 for an unknown id, 503 for an outage, so a crawler keeps the page through a passing error.
             $this->showNoDocument(MetsDocument::getLoadFailureStatus($metsUrl) ?: 503);
+            return;
+        }
+
+        // Outside the fulltext collection only internal clients and preview links get a page.
+        if (!$this->mayView($doc, $qid, $token)) {
+            $this->showNoDocument(404);
             return;
         }
 
@@ -108,6 +117,17 @@ class LandingPageController extends ActionController
         ]);
     }
 
+    private function mayView(MetsDocument $doc, string $qid, string $token): bool
+    {
+        if (CollectionAccess::isFulltext($doc->mets)) {
+            return true;
+        }
+        $secret = (string)($this->settings['api']['deliverInactiveSecretKey'] ?? '');
+        $validToken = $secret !== '' && $secret !== 'CHANGE-ME-IN-SITE-TEMPLATE'
+            && PreviewToken::validate($token, $qid, $secret);
+        return CollectionAccess::mayView(false, CollectionAccess::currentClientIsInternal(), $validToken);
+    }
+
     /**
      * Meta tags, robots, canonical and hreflang links of the landing page head.
      *
@@ -134,8 +154,8 @@ class LandingPageController extends ActionController
     }
 
     /**
-     * Documents outside the "fulltext" collection stay reachable by direct
-     * link but are kept out of search engines.
+     * Documents outside the "fulltext" collection are kept out of search
+     * engines. Internal clients and preview links still see them.
      */
     private function addRobotsMeta(LandingPageAssembler $assembler, MetsDocument $doc): void
     {

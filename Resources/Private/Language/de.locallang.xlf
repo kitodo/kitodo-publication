@@ -36,6 +36,10 @@
 				<source>Collection namespace</source>
 				<target>Kollektionsnamensraum</target>
 			</trans-unit>
+			<trans-unit id="config.internalIps" approved="yes">
+				<source>Internal client addresses (comma separated, CIDR allowed). Documents outside the fulltext collection are served only to these clients and to preview links.</source>
+				<target>Interne Client-Adressen (kommagetrennt, CIDR erlaubt). Dokumente außerhalb der Kollektion fulltext liefert das System nur an diese Clients und an Vorschau-Links aus.</target>
+			</trans-unit>
 			<trans-unit id="config.uploadDirectory" approved="yes">
 				<source>Directory path</source>
 				<target>Verzeichnispfad</target>
