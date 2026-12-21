@@ -32,6 +32,15 @@
 			<trans-unit id="config.internalIps" approved="yes">
 				<source>Internal client addresses (comma separated, CIDR allowed). Documents outside the fulltext collection are served only to these clients and to preview links.</source>
 			</trans-unit>
+			<trans-unit id="landingpage.internalNotice.preview" approved="yes">
+				<source>Preview: you are viewing a preview. This view is not public.</source>
+			</trans-unit>
+			<trans-unit id="landingpage.internalNotice.ipOnly" approved="yes">
+				<source>Internal view only: you see this document because your IP address is allowed. It is not in the collection &#8220;Volltexte&#8221;. The public cannot open this page.</source>
+			</trans-unit>
+			<trans-unit id="landingpage.internalNotice.previewNotFulltext" approved="yes">
+				<source>Preview, internal only: this document is not in the collection &#8220;Volltexte&#8221;. The public cannot open this page.</source>
+			</trans-unit>
 			<trans-unit id="config.swordCollectionNamespace" approved="yes">
 				<source>Collection namespace</source>
 			</trans-unit>

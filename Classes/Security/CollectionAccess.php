@@ -96,6 +96,25 @@ class CollectionAccess
     }
 
     /**
+     * Which notice an internal viewer needs: the page is not what the public gets.
+     *
+     * @return string '' (public page), 'preview', 'ipOnly' or 'previewNotFulltext'
+     */
+    public static function internalNotice(bool $fulltext, bool $validToken): string
+    {
+        if ($fulltext && $validToken) {
+            return 'preview';
+        }
+        if ($fulltext) {
+            return '';
+        }
+        if ($validToken) {
+            return 'previewNotFulltext';
+        }
+        return 'ipOnly';
+    }
+
+    /**
      * Address of the TCP peer. Forwarded-for headers are ignored on purpose,
      * unless TYPO3 itself is configured with trusted proxies.
      */

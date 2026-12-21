@@ -40,6 +40,18 @@
 				<source>Internal client addresses (comma separated, CIDR allowed). Documents outside the fulltext collection are served only to these clients and to preview links.</source>
 				<target>Interne Client-Adressen (kommagetrennt, CIDR erlaubt). Dokumente außerhalb der Kollektion fulltext liefert das System nur an diese Clients und an Vorschau-Links aus.</target>
 			</trans-unit>
+			<trans-unit id="landingpage.internalNotice.preview" approved="yes">
+				<source>Preview: you are viewing a preview. This view is not public.</source>
+				<target>Vorschau: Sie sehen eine Vorschau. Diese Ansicht ist nicht öffentlich.</target>
+			</trans-unit>
+			<trans-unit id="landingpage.internalNotice.ipOnly" approved="yes">
+				<source>Internal view only: you see this document because your IP address is allowed. It is not in the collection &#8220;Volltexte&#8221;. The public cannot open this page.</source>
+				<target>Nur intern sichtbar: Sie sehen dieses Dokument, weil Ihre IP-Adresse freigeschaltet ist. Es gehört nicht zur Kollektion &#8222;Volltexte&#8220;. Die Öffentlichkeit kann diese Seite nicht aufrufen.</target>
+			</trans-unit>
+			<trans-unit id="landingpage.internalNotice.previewNotFulltext" approved="yes">
+				<source>Preview, internal only: this document is not in the collection &#8220;Volltexte&#8221;. The public cannot open this page.</source>
+				<target>Vorschau, nur intern: Dieses Dokument gehört nicht zur Kollektion &#8222;Volltexte&#8220;. Die Öffentlichkeit kann diese Seite nicht aufrufen.</target>
+			</trans-unit>
 			<trans-unit id="config.uploadDirectory" approved="yes">
 				<source>Directory path</source>
 				<target>Verzeichnispfad</target>

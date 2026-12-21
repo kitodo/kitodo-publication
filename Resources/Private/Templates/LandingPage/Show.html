@@ -2,6 +2,9 @@
 <f:if condition="{hasDocument}">
     <f:then>
         <div class="tx-dpf-landingpage">
+            <f:if condition="{internalNotice}">
+                <p class="tx-dpf-internal-notice" role="note"><f:translate key="landingpage.internalNotice.{internalNotice}" extensionName="dpf" /></p>
+            </f:if>
             <f:if condition="{embargoInfo.isEmbargoed}">
                 <div class="tx-dpf-embargo tx-dpf-metadata tx-dlf-metadata">
                     <dl>

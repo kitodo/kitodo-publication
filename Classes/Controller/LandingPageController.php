@@ -81,7 +81,9 @@ class LandingPageController extends ActionController
         }
 
         // Outside the fulltext collection only internal clients and preview links get a page.
-        if (!$this->mayView($doc, $qid, $token)) {
+        $fulltext   = CollectionAccess::isFulltext($doc->mets);
+        $validToken = $this->hasValidPreviewToken($qid, $token);
+        if (!CollectionAccess::mayView($fulltext, CollectionAccess::currentClientIsInternal(), $validToken)) {
             $this->showNoDocument(404);
             return;
         }
@@ -107,6 +109,7 @@ class LandingPageController extends ActionController
 
         $this->view->assignMultiple([
             'hasDocument'  => true,
+            'internalNotice' => CollectionAccess::internalNotice($fulltext, $validToken),
             'qid'          => $qid,
             'metadataHtml' => $metadataHtml,
             'downloads'    => $assembler->getDownloads($doc, $this->settings),
@@ -117,15 +120,11 @@ class LandingPageController extends ActionController
         ]);
     }
 
-    private function mayView(MetsDocument $doc, string $qid, string $token): bool
+    private function hasValidPreviewToken(string $qid, string $token): bool
     {
-        if (CollectionAccess::isFulltext($doc->mets)) {
-            return true;
-        }
         $secret = (string)($this->settings['api']['deliverInactiveSecretKey'] ?? '');
-        $validToken = $secret !== '' && $secret !== 'CHANGE-ME-IN-SITE-TEMPLATE'
+        return $secret !== '' && $secret !== 'CHANGE-ME-IN-SITE-TEMPLATE'
             && PreviewToken::validate($token, $qid, $secret);
-        return CollectionAccess::mayView(false, CollectionAccess::currentClientIsInternal(), $validToken);
     }
 
     /**

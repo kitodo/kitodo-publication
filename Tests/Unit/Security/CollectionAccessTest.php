@@ -142,6 +142,26 @@ XML;
         $this->assertTrue(CollectionAccess::mayView(false, false, true));
     }
 
+    public function testPublicFulltextHasNoNotice()
+    {
+        $this->assertSame('', CollectionAccess::internalNotice(true, false));
+    }
+
+    public function testNonFulltextWithoutTokenIsSeenByIpOnly()
+    {
+        $this->assertSame('ipOnly', CollectionAccess::internalNotice(false, false));
+    }
+
+    public function testNonFulltextPreviewNamesBothReasons()
+    {
+        $this->assertSame('previewNotFulltext', CollectionAccess::internalNotice(false, true));
+    }
+
+    public function testPreviewOfFulltextGetsPreviewNotice()
+    {
+        $this->assertSame('preview', CollectionAccess::internalNotice(true, true));
+    }
+
     public function testClientIpIgnoresForwardedForHeader()
     {
         $_SERVER['REMOTE_ADDR'] = '203.0.113.9';
