@@ -468,6 +468,8 @@ $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfAddAffili
 
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfMergeProjectEnglishTitleIntoFunding'] =
     \EWW\Dpf\Updates\MergeProjectEnglishTitleIntoFundingUpdate::class;
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfFixLandingPageSeparators'] =
+    \EWW\Dpf\Updates\FixLandingPageSeparatorsUpdate::class;
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['ext/install']['update']['dpfMigrateRorMappingToApiV2'] =
     \EWW\Dpf\Updates\MigrateRorMappingToApiV2Update::class;
 
