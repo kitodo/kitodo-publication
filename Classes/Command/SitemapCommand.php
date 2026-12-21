@@ -3,8 +3,7 @@ namespace EWW\Dpf\Command;
 
 use EWW\Dpf\Configuration\ClientConfigurationManager;
 use EWW\Dpf\Services\ElasticSearch\PublicElasticSearch;
-use EWW\Dpf\Services\Sitemap\SitemapBuilder;
-use EWW\Dpf\Services\Sitemap\SitemapFileWriter;
+use EWW\Dpf\Services\Sitemap\SitemapRefresher;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -48,20 +47,8 @@ class SitemapCommand extends Command
                 ->get(ClientConfigurationManager::class)
                 ->switchToClient((int)$input->getArgument('client'));
             $identifiers = GeneralUtility::makeInstance(PublicElasticSearch::class)->getAllObjectIdentifiers();
-            if (empty($identifiers)) {
-                // An empty index is more likely a wrong index than an empty repository.
-                $output->writeln('<error>' . 'The public index has no documents. The existing sitemap stays unchanged.' . '</error>');
-                return 1;
-            }
-
-            $files = (new SitemapBuilder())->buildFiles($identifiers, $baseUrl, basename($target));
-            $writer = new SitemapFileWriter();
+            $files = (new SitemapRefresher())->write($identifiers, $baseUrl, $target);
             $dir = dirname($target);
-            // The array order puts the sitemap index last, after all part files.
-            foreach ($files as $name => $xml) {
-                $writer->write($dir . '/' . $name, $xml);
-            }
-            $writer->removeStaleParts($dir, basename($target), array_keys($files));
         } catch (\Throwable $e) {
             $output->writeln('<error>' . $e->getMessage() . '</error>');
             return 1;

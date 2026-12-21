@@ -102,4 +102,26 @@ class PublicElasticSearchSyncTest extends TestCase
             ['delete' => ['_index' => 'qucosa-ubl_public', '_id' => 'ubl-26-1']],
         ], $lines);
     }
+
+    /**
+     * @test
+     */
+    public function deleteIfPresentReportsARemovedEntry()
+    {
+        $client = $this->createMock(Client::class);
+        $client->method('delete')->willReturn(['result' => 'deleted']);
+
+        $this->assertTrue($this->call($this->makeSearch($client), 'deleteIfPresent', ['ubl-26-1', 'wait_for']));
+    }
+
+    /**
+     * @test
+     */
+    public function deleteIfPresentReportsNoChangeForAMissingEntry()
+    {
+        $client = $this->createMock(Client::class);
+        $client->method('delete')->willThrowException(new Missing404Exception('not found'));
+
+        $this->assertFalse($this->call($this->makeSearch($client), 'deleteIfPresent', ['ubl-26-1', 'wait_for']));
+    }
 }

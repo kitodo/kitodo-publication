@@ -120,22 +120,25 @@ class PublicElasticSearch extends ElasticSearch
         return (new IdentifierScroller($this->client, $this->indexName))->all();
     }
 
-    public function index(Document $document, $refresh = 'wait_for')
+    /**
+     * @return bool true when the entry was added or removed, false when it only changed or stayed absent
+     */
+    public function index(Document $document, $refresh = 'wait_for'): bool
     {
         $internalFormat = new InternalFormat($document->getXmlData());
         $mapper = new PublicDocumentMapper();
         $data = $mapper->map($document, $internalFormat);
         if ($data === null) {
             // The document is not public (any more), so drop an entry from an earlier release.
-            $this->deleteIfPresent(strtolower($document->getDocumentIdentifier()), $refresh);
-            return;
+            return $this->deleteIfPresent(strtolower($document->getDocumentIdentifier()), $refresh);
         }
-        $this->client->index([
+        $result = $this->client->index([
             'refresh' => $refresh,
             'index' => $this->getIndexName(),
             'id' => strtolower($document->getDocumentIdentifier()),
             'body' => $data,
         ]);
+        return is_array($result) && ($result['result'] ?? '') === 'created';
     }
 
     /**
@@ -178,16 +181,18 @@ class PublicElasticSearch extends ElasticSearch
         return [['index' => $target], $data];
     }
 
-    protected function deleteIfPresent(string $id, string $refresh): void
+    protected function deleteIfPresent(string $id, string $refresh): bool
     {
         try {
-            $this->client->delete([
+            $result = $this->client->delete([
                 'refresh' => $refresh,
                 'index' => $this->getIndexName(),
                 'id' => $id,
             ]);
+            return is_array($result) && ($result['result'] ?? '') === 'deleted';
         } catch (Missing404Exception $e) {
             // Not in the index, nothing to remove.
+            return false;
         }
     }
 }
