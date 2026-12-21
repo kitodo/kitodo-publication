@@ -1,6 +1,7 @@
 <?php
 namespace EWW\Dpf\Services\ElasticSearch;
 
+use Elasticsearch\Common\Exceptions\Missing404Exception;
 use EWW\Dpf\Domain\Model\Document;
 use EWW\Dpf\Services\Api\InternalFormat;
 use EWW\Dpf\Services\Sitemap\IdentifierScroller;
@@ -125,6 +126,8 @@ class PublicElasticSearch extends ElasticSearch
         $mapper = new PublicDocumentMapper();
         $data = $mapper->map($document, $internalFormat);
         if ($data === null) {
+            // The document is not public (any more), so drop an entry from an earlier release.
+            $this->deleteIfPresent(strtolower($document->getDocumentIdentifier()), $refresh);
             return;
         }
         $this->client->index([
@@ -137,7 +140,8 @@ class PublicElasticSearch extends ElasticSearch
 
     /**
      * Indexes a batch into the public index.
-     * Documents rejected by the mapper gate (non-active, suggestions) are skipped.
+     * Documents rejected by the mapper gate (non-active, suggestions, outside the
+     * fulltext collection) are deleted from the index, so a stale entry cannot stay.
      *
      * @param Document[] $documents
      * @param string $refresh
@@ -149,17 +153,41 @@ class PublicElasticSearch extends ElasticSearch
         foreach ($documents as $document) {
             $internalFormat = new InternalFormat($document->getXmlData());
             $data = $mapper->map($document, $internalFormat);
-            if ($data === null) {
-                continue;
+            foreach ($this->bulkLines(strtolower($document->getDocumentIdentifier()), $data) as $line) {
+                $body[] = $line;
             }
-            $body[] = ['index' => [
-                '_index' => $this->getIndexName(),
-                '_id' => strtolower($document->getDocumentIdentifier()),
-            ]];
-            $body[] = $data;
         }
         if (!empty($body)) {
             $this->client->bulk(['refresh' => $refresh, 'body' => $body]);
+        }
+    }
+
+    /**
+     * Bulk lines for one document: index it when mapped, delete it when not.
+     *
+     * @param string $id
+     * @param array|null $data Mapper result
+     * @return array[]
+     */
+    protected function bulkLines(string $id, ?array $data): array
+    {
+        $target = ['_index' => $this->getIndexName(), '_id' => $id];
+        if ($data === null) {
+            return [['delete' => $target]];
+        }
+        return [['index' => $target], $data];
+    }
+
+    protected function deleteIfPresent(string $id, string $refresh): void
+    {
+        try {
+            $this->client->delete([
+                'refresh' => $refresh,
+                'index' => $this->getIndexName(),
+                'id' => $id,
+            ]);
+        } catch (Missing404Exception $e) {
+            // Not in the index, nothing to remove.
         }
     }
 }
