@@ -3,6 +3,7 @@ namespace EWW\Dpf\Services\Document;
 
 use EWW\Dpf\Configuration\ClientConfigurationManager;
 use EWW\Dpf\Controller\AbstractController;
+use EWW\Dpf\Services\ElasticSearch\PublicIndexPolicy;
 use EWW\Dpf\Domain\Model\Bookmark;
 use EWW\Dpf\Domain\Model\Document;
 use EWW\Dpf\Domain\Model\FrontendUser;
@@ -307,16 +308,13 @@ class DocumentManager
                 AbstractController::class, 'indexDocument', [$document]
             );
 
-            // public index: publish/activate → add; postpone/discard → remove
-            if ($workflowTransition === DocumentWorkflow::TRANSITION_RELEASE_PUBLISH
-                || $workflowTransition === DocumentWorkflow::TRANSITION_RELEASE_ACTIVATE
-            ) {
+            // public index: the policy picks sync (mapper adds or removes) or remove
+            $publicIndexAction = PublicIndexPolicy::actionFor($workflowTransition);
+            if ($publicIndexAction === PublicIndexPolicy::SYNC) {
                 $this->signalSlotDispatcher->dispatch(
                     AbstractController::class, 'indexPublicDocument', [$document]
                 );
-            } elseif ($workflowTransition === DocumentWorkflow::TRANSITION_POSTPONE
-                || $workflowTransition === DocumentWorkflow::TRANSITION_DISCARD
-            ) {
+            } elseif ($publicIndexAction === PublicIndexPolicy::REMOVE) {
                 $this->signalSlotDispatcher->dispatch(
                     AbstractController::class, 'deletePublicDocumentFromIndex', [strtolower($document->getDocumentIdentifier())]
                 );
