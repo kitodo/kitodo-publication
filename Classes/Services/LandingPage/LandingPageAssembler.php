@@ -636,8 +636,9 @@ class LandingPageAssembler
 
             $label = $item['title'] ?: $item['docId'];
             // The articles of an issue all share the issue's number (#2051).
+            // The journal row keeps it: it reads "Journal, 1 (2021)".
             $volume = $item['volume'];
-            if ($docType === self::DOCTYPE_ISSUE) {
+            if ($docType === self::DOCTYPE_ISSUE && $item['relation'] === 'constituent') {
                 $volume = null;
             }
             $result[] = [

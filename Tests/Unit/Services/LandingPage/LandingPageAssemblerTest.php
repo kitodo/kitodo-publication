@@ -148,6 +148,7 @@ XML;
                     <mods:relatedItem type="host">
                         <mods:titleInfo><mods:title>Journal</mods:title></mods:titleInfo>
                         <mods:identifier type="issn">1234-5678</mods:identifier>
+                        <mods:part type="volume"><mods:detail><mods:number>1 (2021)</mods:number></mods:detail></mods:part>
                     </mods:relatedItem>
                     <mods:relatedItem type="constituent">
                         <mods:titleInfo><mods:title>Article</mods:title></mods:titleInfo>
@@ -272,6 +273,16 @@ XML;
 
         $this->assertNull($issue[0]['volume']);
         $this->assertSame('1', $journal[0]['volume']);
+    }
+
+    /** #2051: the journal row of an issue keeps the issue designation ("Zeitschrift, 1 (2021)"). */
+    public function testHostOfAnIssueKeepsItsVolume()
+    {
+        $assembler = new LandingPageAssembler();
+
+        $issue = $assembler->getParentItems(MetsDocument::fromXmlString($this->issueXml('issue')), []);
+
+        $this->assertSame('1 (2021)', $issue[0]['volume']);
     }
 
     /**
