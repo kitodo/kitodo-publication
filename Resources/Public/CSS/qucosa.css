@@ -454,4 +454,9 @@ ul.error-files-backbutton li {
     padding: 0px 0px 0px 3px;
   }
 }
+/* keeps the bottom margin of the list inside the content box of the page */
+.tx-dpf .latest-publications {
+  display: flow-root;
+}
+
 /* EOF */
