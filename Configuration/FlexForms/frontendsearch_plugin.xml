@@ -101,6 +101,17 @@
                             </config>
                         </TCEforms>
                     </settings.apiPid>
+                    <settings.latestDocuments>
+                        <TCEforms>
+                            <exclude>1</exclude>
+                            <label>LLL:EXT:dpf/Resources/Private/Language/locallang.xlf:tt_content.pi_flexform.latestDocuments</label>
+                            <config>
+                                <type>input</type>
+                                <size>5</size>
+                                <eval>int</eval>
+                            </config>
+                        </TCEforms>
+                    </settings.latestDocuments>
                 </el>
             </ROOT>
         </sDEF>

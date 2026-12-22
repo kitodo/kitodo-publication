@@ -838,6 +838,14 @@ Sächsische Landesbibliothek- Staats- und Universitätsbibliothek Dresden
 			<source>previous</source>
 			<target>vorherige</target>
 		</trans-unit>
+		<trans-unit id="search.latest.header" approved="yes">
+			<source>Recently published</source>
+			<target>Zuletzt veröffentlicht</target>
+		</trans-unit>
+		<trans-unit id="tt_content.pi_flexform.latestDocuments" approved="yes">
+			<source>Number of latest publications without search input (empty: off)</source>
+			<target>Anzahl zuletzt veröffentlichter Publikationen ohne Sucheingabe (leer: aus)</target>
+		</trans-unit>
 		</body>
 	</file>
 </xliff>

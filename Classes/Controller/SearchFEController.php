@@ -14,6 +14,9 @@ namespace EWW\Dpf\Controller;
  * The TYPO3 project - inspiring people to share!
  */
 
+use EWW\Dpf\Helper\LatestPublicationsQuery;
+use TYPO3\CMS\Core\Log\LogManager;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\MathUtility;
 
 /**
@@ -124,6 +127,8 @@ class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
                 $this->resultList = $this->getResults($query);
                 $this->setSession();
                 $this->viewAssign();
+            } else {
+                $this->assignLatest();
             }
         } catch (\Exception $exception) {
             $severity = \TYPO3\CMS\Core\Messaging\AbstractMessage::ERROR;
@@ -165,6 +170,8 @@ class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
                 $this->resultList = $this->getResults($query);
                 $this->setSession();
                 $this->viewAssign();
+            } else {
+                $this->assignLatest();
             }
         } catch (\Exception $exception) {
             $severity = \TYPO3\CMS\Core\Messaging\AbstractMessage::ERROR;
@@ -177,6 +184,29 @@ class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
                 $severity,
                 true
             );
+        }
+    }
+
+    /**
+     * Assigns the latest publications, if the plugin setting latestDocuments is set.
+     * A failure only hides the list, because the visitor did not search for anything.
+     *
+     * @return void
+     */
+    private function assignLatest()
+    {
+        if (empty($this->settings['latestDocuments'])) {
+            return;
+        }
+
+        try {
+            $query = LatestPublicationsQuery::build($this->resultsFilter(array()), $this->settings['latestDocuments']);
+            if ($query) {
+                $this->view->assign('latest', $this->getResultList($query, $this->type)['hits']);
+            }
+        } catch (\Exception $exception) {
+            GeneralUtility::makeInstance(LogManager::class)->getLogger(__CLASS__)
+                ->error('Latest publications: ' . $exception->getMessage());
         }
     }
 

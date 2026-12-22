@@ -41,6 +41,9 @@
          </f:form>
 
     </div>
+    <f:if condition="{latest}">
+        <f:render partial="SearchFE/Latest" arguments="{latest: latest, settings: settings}"/>
+    </f:if>
     <f:if condition="{query}">
     <div class="search-results">
         <f:if condition="{resultList.total} > 1">

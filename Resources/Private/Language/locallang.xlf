@@ -614,6 +614,12 @@ Date: ###DATE###
 		<trans-unit id="widget.pagination.previous">
 			<source>previous</source>
 		</trans-unit>
+		<trans-unit id="search.latest.header">
+			<source>Recently published</source>
+		</trans-unit>
+		<trans-unit id="tt_content.pi_flexform.latestDocuments">
+			<source>Number of latest publications without search input (empty: off)</source>
+		</trans-unit>
 		</body>
 	</file>
 </xliff>
