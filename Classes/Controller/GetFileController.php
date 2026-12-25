@@ -52,6 +52,7 @@ namespace EWW\Dpf\Controller;
 
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use EWW\Dpf\Helper\DataCiteXml;
+use EWW\Dpf\Helper\AccelRedirect;
 use EWW\Dpf\Helper\SlubInfoHelper;
 use EWW\Dpf\Services\MetsExporter;
 use Exception;
@@ -474,6 +475,22 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
      */
     private function streamAndExit(string $contentUri)
     {
+        // nginx sets DPF_ACCEL_PREFIX if it can send the file after this access check
+        $accelPrefix = '';
+        if (isset($_SERVER['DPF_ACCEL_PREFIX'])) {
+            $accelPrefix = (string)$_SERVER['DPF_ACCEL_PREFIX'];
+        }
+        $accelPath = AccelRedirect::path(
+            $contentUri,
+            $accelPrefix,
+            (string)$this->clientConfigurationManager->getFedoraHost()
+        );
+        if ($accelPath !== '') {
+            header_remove('Content-Length'); // nginx sets it from the Fedora answer
+            $this->setHeader('X-Accel-Redirect', $accelPath);
+            exit;
+        }
+
         $streamingException = new Exception("Error while streaming content", 500);
 
         ini_set('default_socket_timeout', 1800);
