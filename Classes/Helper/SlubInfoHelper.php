@@ -54,6 +54,18 @@ class SlubInfoHelper
     }
 
     /**
+     * Check if the final answer says that the document does not exist.
+     * All other failures, also a missing answer, are server problems.
+     *
+     * @param string[] $responseHeaders As in $http_response_header
+     */
+    public static function isNotFound(array $responseHeaders): bool
+    {
+        $statusLines = preg_grep('#^HTTP/\S+ \d{3}#', $responseHeaders);
+        return (bool)preg_match('#^HTTP/\S+ (?:404|410)\b#', (string)end($statusLines));
+    }
+
+    /**
      * Sanitize a Fedora datastream label for use as a download filename.
      * Strips any existing extension and OS-unsafe characters, then appends $extension.
      * Returns empty string if the result would be empty after sanitization.

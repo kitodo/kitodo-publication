@@ -296,4 +296,27 @@ XML;
             'zero is no wildcard' => [false, '0', '00'],
         ];
     }
+
+    /**
+     * @dataProvider notFoundHeaderProvider
+     */
+    public function testOnlyMissingDocumentsCountAsNotFound(bool $expected, array $headers): void
+    {
+        $this->assertSame($expected, SlubInfoHelper::isNotFound($headers));
+    }
+
+    public function notFoundHeaderProvider(): array
+    {
+        return [
+            'missing' => [true, ['HTTP/1.1 404 ', 'Content-Type: text/plain']],
+            'missing with reason' => [true, ['HTTP/1.1 404 Not Found']],
+            'purged' => [true, ['HTTP/1.1 410 Gone']],
+            'missing after a redirect' => [true, ['HTTP/1.1 302 Found', 'Location: /x', 'HTTP/1.1 404 Not Found']],
+            'found' => [false, ['HTTP/1.1 200 OK']],
+            'no login' => [false, ['HTTP/1.1 401 Unauthorized']],
+            'server error' => [false, ['HTTP/1.1 500 Internal Server Error', 'X-Info: 404']],
+            'not available' => [false, ['HTTP/1.1 503 Service Unavailable']],
+            'no answer' => [false, []],
+        ];
+    }
 }

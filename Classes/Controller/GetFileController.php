@@ -697,7 +697,11 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
         $objectProfileURI = rtrim('http://' . $fedoraHost, "/") . '/fedora/objects/' . $pid . '?format=XML';
         $ctx = stream_context_create(['http' => ['timeout' => 90]]);
         // @ suppresses PHP warning on 404/410 — expected for deleted/inactive objects; false handled below
+        $http_response_header = []; // PHP does not set it if there is no answer
         $objectProfileXML = @file_get_contents($objectProfileURI, false, $ctx);
+        if ($objectProfileXML === false && SlubInfoHelper::isNotFound($http_response_header)) {
+            throw new Exception("No such document", 404);
+        }
 
         if (false !== $objectProfileXML) {
             $objectProfileDOM = new \DOMDocument('1.0', 'UTF-8');
