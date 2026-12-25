@@ -39,6 +39,21 @@ class SlubInfoHelper
     }
 
     /**
+     * Check the key that gives access to inactive documents.
+     * Without a configured key, nobody gets access.
+     *
+     * @param mixed $configuredKey
+     * @param mixed $givenKey Unchecked value from the request
+     */
+    public static function isInactiveKeyValid($configuredKey, $givenKey): bool
+    {
+        if (!is_string($configuredKey) || !is_string($givenKey) || trim($configuredKey) === '') {
+            return false;
+        }
+        return hash_equals($configuredKey, $givenKey);
+    }
+
+    /**
      * Sanitize a Fedora datastream label for use as a download filename.
      * Strips any existing extension and OS-unsafe characters, then appends $extension.
      * Returns empty string if the result would be empty after sanitization.

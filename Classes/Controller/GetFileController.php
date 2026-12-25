@@ -94,7 +94,7 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
         $qid = $params['qid'];
         $deliverInactiveKey = $params['deliverInactive'];
         $deliverInactiveKeySecretKey = $params['deliverInactiveSecretKey'];
-        $restrictToActive = !hash_equals((string)$deliverInactiveKeySecretKey, (string)$deliverInactiveKey);
+        $restrictToActive = !SlubInfoHelper::isInactiveKeyValid($deliverInactiveKeySecretKey, $deliverInactiveKey);
 
         $allowedActions = $params['allowedActions'];
 

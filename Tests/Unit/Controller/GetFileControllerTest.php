@@ -273,4 +273,27 @@ XML;
             'colon'                   => ['ATT:0'],
         ];
     }
+
+    /**
+     * @dataProvider inactiveKeyProvider
+     */
+    public function testInactiveKeyOnlyMatchesConfiguredKey(bool $expected, $configured, $given): void
+    {
+        $this->assertSame($expected, SlubInfoHelper::isInactiveKeyValid($configured, $given));
+    }
+
+    public function inactiveKeyProvider(): array
+    {
+        return [
+            'right key' => [true, 'own-secret', 'own-secret'],
+            'wrong key' => [false, 'own-secret', 'other'],
+            'no key in the request' => [false, 'own-secret', null],
+            'nothing configured, no key in the request' => [false, null, null],
+            'empty configuration, empty key' => [false, '', ''],
+            'nothing configured, empty key' => [false, null, ''],
+            'only spaces configured' => [false, ' ', ' '],
+            'array in the request' => [false, 'Array', ['x']],
+            'zero is no wildcard' => [false, '0', '00'],
+        ];
+    }
 }
