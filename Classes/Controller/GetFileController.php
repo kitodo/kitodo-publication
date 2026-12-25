@@ -39,6 +39,7 @@ use Throwable;
 use TYPO3\CMS\Core\Error\Http\BadRequestException;
 use TYPO3\CMS\Core\Error\Http\ForbiddenException;
 use TYPO3\CMS\Core\Error\Http\StatusException;
+use TYPO3\CMS\Core\Log\LogManager;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Extbase\Mvc\Controller\ActionController;
 use TYPO3\CMS\Extbase\Mvc\RequestInterface as ExtbaseRequestInterface;
@@ -351,9 +352,10 @@ class GetFileController extends ActionController
     {
         $root = $this->clientConfigurationManager->getFedoraRootContainer();
         // FIXME Make URI scheme configurable
-        $resourceUri = "$root/$qid";
+        // Encode, because an identifier with a colon is read as host and port
+        $resourceUri = "$root/" . rawurlencode($qid);
         if ($attachment !== null && $attachment !== '') {
-            $resourceUri .= "/$attachment";
+            $resourceUri .= '/' . rawurlencode($attachment);
         }
         return $resourceUri;
     }
@@ -765,14 +767,38 @@ class GetFileController extends ActionController
         try {
             parent::processRequest($request, $response);
         } catch (Exception $exception) {
-            // wild ass guess that the error code might be an HTTP status code
-            if ($exception->getCode() > 300 && $exception->getCode() < 600) {
-                $response->setStatus($exception->getCode());
-            } else {
-                $response->setStatus(500);
+            [$status, $text] = self::errorAnswer((int)$exception->getCode());
+            if ($status >= 500) {
+                GeneralUtility::makeInstance(LogManager::class)->getLogger(__CLASS__)
+                    ->error($exception->getMessage(), ['code' => $exception->getCode()]);
             }
-            $response->setContent($exception->getMessage());
+            $response->setStatus($status);
+            $response->setContent($text);
         }
+    }
+
+    /**
+     * HTTP status and text for the visitor. The exception message can contain
+     * internal addresses, so it only goes to the log.
+     *
+     * @param int $code Exception code, which can be an HTTP status
+     * @return array{0: int, 1: string}
+     */
+    private static function errorAnswer(int $code): array
+    {
+        $texts = [
+            403 => 'Access is not permitted',
+            404 => 'Document not found',
+            405 => 'Method not allowed',
+            410 => 'Document not found',
+        ];
+        if (isset($texts[$code])) {
+            return [$code, $texts[$code]];
+        }
+        if ($code < 500 || $code > 599) {
+            $code = 500;
+        }
+        return [$code, 'The document is not available at the moment'];
     }
 
     /**

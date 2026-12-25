@@ -7,6 +7,7 @@ use EWW\Dpf\Domain\Model\Document;
 use EWW\Dpf\Domain\Repository\DocumentRepository;
 use EWW\Dpf\Domain\Workflow\DocumentWorkflow;
 use EWW\Dpf\Services\ElasticSearch\PublicElasticSearch;
+use GuzzleHttp\Psr7\Uri;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
@@ -211,5 +212,63 @@ class GetFileControllerTest extends TestCase
     {
         $controller = $this->makeController($this->makeDocument(false, ''));
         $this->assertNull($this->callResolveObjectIdentifier($controller, 'ubl-25-667'));
+    }
+
+    /**
+     * An unencoded colon makes the URI parser read "qucosa:99999" as host and
+     * port. The request then failed with a 500 instead of a 404.
+     *
+     * @dataProvider resourcePathProvider
+     */
+    public function testResourcePathEncodesIdentifiers(string $expected, string $qid, ?string $attachment): void
+    {
+        $clientConfigurationManager = $this->createMock(ClientConfigurationManager::class);
+        $clientConfigurationManager->method('getFedoraRootContainer')->willReturn('qucosa');
+        $controller = new GetFileController($this->createMock(DocumentRepository::class), $clientConfigurationManager);
+        $method = new ReflectionMethod(GetFileController::class, 'resourcePathFor');
+        $method->setAccessible(true);
+
+        $path = $method->invoke($controller, $qid, $attachment);
+
+        $this->assertSame($expected, $path);
+        $this->assertSame($expected, (string)new Uri($path));
+    }
+
+    public function resourcePathProvider(): array
+    {
+        return [
+            'new identifier' => ['qucosa/qucosa-99227', 'qucosa-99227', null],
+            'with attachment' => ['qucosa/qucosa-99227/ATT-0', 'qucosa-99227', 'ATT-0'],
+            'process number' => ['qucosa/ubl-25-667', 'ubl-25-667', ''],
+            'old identifier with colon' => ['qucosa/qucosa%3A99999/ATT-0', 'qucosa:99999', 'ATT-0'],
+            'no way out of the container' => ['qucosa/..%2Fx/..%2Fy', '../x', '../y'],
+        ];
+    }
+
+    /**
+     * @dataProvider errorProvider
+     */
+    public function testErrorAnswerHidesInternalDetails(int $status, string $text, int $code): void
+    {
+        $method = new ReflectionMethod(GetFileController::class, 'errorAnswer');
+        $method->setAccessible(true);
+
+        $this->assertSame([$status, $text], $method->invoke(null, $code));
+    }
+
+    public function errorProvider(): array
+    {
+        return [
+            'forbidden' => [403, 'Access is not permitted', 403],
+            'not found' => [404, 'Document not found', 404],
+            'method not allowed' => [405, 'Method not allowed', 405],
+            'deleted in Fedora' => [410, 'Document not found', 410],
+            'Fedora not available' => [503, 'The document is not available at the moment', 503],
+            'Fedora login failed' => [500, 'The document is not available at the moment', 401],
+            'Fedora server error' => [500, 'The document is not available at the moment', 500],
+            'no HTTP status' => [500, 'The document is not available at the moment', 0],
+            'TYPO3 error code' => [500, 'The document is not available at the moment', 1289386765],
+            'redirect without target' => [500, 'The document is not available at the moment', 302],
+        ];
     }
 }
