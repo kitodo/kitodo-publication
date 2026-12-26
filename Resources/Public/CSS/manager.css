@@ -79,7 +79,6 @@ body {
 
 .controller-switch {
     float: right;
-    margin-right: 17px;
 }
 
 .be-page-header:after {
@@ -144,7 +143,17 @@ table.tx_dpf .small {
 
 /* TYPO3 keeps table headers on one line, which makes the table too wide */
 table.tx_dpf > thead > tr > th {
+    padding-top: 10px;
+    padding-bottom: 10px;
     white-space: normal;
+    vertical-align: middle;
+}
+
+/* With enough room, the document list keeps its headers on one line */
+@media (min-width: 1000px) {
+    .btn-group + table.tx_dpf > thead > tr > th {
+        white-space: nowrap;
+    }
 }
 
 .btn-group + table.tx_dpf {
@@ -173,6 +182,7 @@ table.tx_dpf > tbody > tr > td {
     padding-right: 6px;
 }
 
+table.tx_dpf > thead > tr > th + th,
 table.tx_dpf > tbody > tr > td + td {
     border-left: 1px solid #dfe4e8;
 }
