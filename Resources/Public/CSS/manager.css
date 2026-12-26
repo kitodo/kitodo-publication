@@ -101,6 +101,19 @@ table.tx_dpf .table_col_function {
     padding: 8px 15px 8px 0;
 }
 
+/* Room for two tidy rows of buttons in the document list */
+table.tx_dpf .table_col_function .btn {
+    margin: 2px 0;
+}
+
+.btn-group + table.tx_dpf .table_col_function {
+    min-width: 330px;
+}
+
+.btn-group + table.tx_dpf {
+    margin-top: 10px;
+}
+
 table.tx_dpf th.title {
   width: 300px;
 }
