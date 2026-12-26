@@ -352,7 +352,7 @@
 		</trans-unit>
 		<trans-unit id="manager.document.publishedDate" approved="yes">
 			<source>Published Date</source>
-			<target>Veröffentlichungsdatum</target>
+			<target>Veröffentlichungs&#173;datum</target>
 		</trans-unit>
 		<trans-unit id="manager.document.state" approved="yes">
 			<source>State</source>

@@ -107,7 +107,12 @@ table.tx_dpf .table_col_function .btn {
 }
 
 .btn-group + table.tx_dpf .table_col_function {
-    min-width: 330px;
+    width: 330px;
+}
+
+/* TYPO3 keeps table headers on one line, which makes the table too wide */
+table.tx_dpf > thead > tr > th {
+    white-space: normal;
 }
 
 .btn-group + table.tx_dpf {
