@@ -305,7 +305,7 @@ class MetsExporter
 
     /**
      * get xml from xpath
-     * @param  xpath $xPath xPath expression
+     * @param  string $xPath xPath expression
      * @return xml
      */
     public function parseXPath($xPath)
@@ -318,8 +318,23 @@ class MetsExporter
     }
 
     /**
+     * Splits a path at its separator "%". Only the last one is the separator,
+     * others belong to an attribute value, for example [@type="50% x"].
+     *
+     * @return string[] path of the group, path of the field
+     */
+    private function splitXPath(string $xPath): array
+    {
+        $position = strrpos($xPath, '%');
+        if ($position === false) {
+            return [$xPath, ''];
+        }
+        return [substr($xPath, 0, $position), substr($xPath, $position + 1)];
+    }
+
+    /**
      * Customized xPath parser
-     * @param  xpath  $xPath xpath expression
+     * @param  string $xPath xpath expression
      * @param  string $value form value
      * @return xml    created xml
      */
@@ -327,7 +342,7 @@ class MetsExporter
     {
         if (!$attributeOnly) {
             // Explode xPath
-            $newPath = explode('%', $xPath);
+            $newPath = $this->splitXPath($xPath);
 
             $praedicateFlag = false;
             $explodedXPath  = explode('[', $newPath[0]);
@@ -499,7 +514,7 @@ class MetsExporter
     {
         if (!$attributeOnly) {
             // Explode xPath
-            $newPath = explode('%', $xPath);
+            $newPath = $this->splitXPath($xPath);
 
             $praedicateFlag = false;
             $explodedXPath  = explode('[', $newPath[0]);

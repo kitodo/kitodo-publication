@@ -775,39 +775,9 @@ parameters:
 			path: Classes/Services/MetsExporter.php
 
 		-
-			message: '#^Parameter \#1 \$xPath of method EWW\\Dpf\\Services\\MetsExporter\:\:customXPath\(\) expects EWW\\Dpf\\Services\\xpath, string given\.$#'
-			identifier: argument.type
-			count: 4
-			path: Classes/Services/MetsExporter.php
-
-		-
-			message: '#^Parameter \#1 \$xPath of method EWW\\Dpf\\Services\\MetsExporter\:\:parseXPath\(\) expects EWW\\Dpf\\Services\\xpath, string given\.$#'
-			identifier: argument.type
-			count: 10
-			path: Classes/Services/MetsExporter.php
-
-		-
-			message: '#^Parameter \#2 \$str of function explode expects string, EWW\\Dpf\\Services\\xpath given\.$#'
-			identifier: argument.type
-			count: 1
-			path: Classes/Services/MetsExporter.php
-
-		-
 			message: '#^Parameter \#2 \$xml of static method EWW\\Dpf\\Helper\\XPath\:\:loadXml\(\) expects string, EWW\\Dpf\\Services\\xml given\.$#'
 			identifier: argument.type
 			count: 6
-			path: Classes/Services/MetsExporter.php
-
-		-
-			message: '#^Parameter \$xPath of method EWW\\Dpf\\Services\\MetsExporter\:\:customXPath\(\) has invalid type EWW\\Dpf\\Services\\xpath\.$#'
-			identifier: class.notFound
-			count: 1
-			path: Classes/Services/MetsExporter.php
-
-		-
-			message: '#^Parameter \$xPath of method EWW\\Dpf\\Services\\MetsExporter\:\:parseXPath\(\) has invalid type EWW\\Dpf\\Services\\xpath\.$#'
-			identifier: class.notFound
-			count: 1
 			path: Classes/Services/MetsExporter.php
 
 		-

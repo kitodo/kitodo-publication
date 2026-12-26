@@ -15,6 +15,8 @@ namespace EWW\Dpf\Helper;
  */
 
 use EWW\Dpf\Domain\Model\File;
+use TYPO3\CMS\Core\Log\LogManager;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 class FormDataReader
 {
@@ -110,6 +112,13 @@ class FormDataReader
      */
     protected $uploadBaseUrl;
 
+    /**
+     * True if an uploaded file could not be stored
+     *
+     * @var bool
+     */
+    protected $storingFailed = false;
+
     public function __construct()
     {
 
@@ -127,8 +136,30 @@ class FormDataReader
      */
     public function setFormData($formData)
     {
+        if (is_array($formData)) {
+            array_walk_recursive($formData, function (&$value) {
+                if (is_string($value)) {
+                    $value = self::removeInvalidXmlCharacters($value);
+                }
+            });
+        }
+
         $this->formData     = $formData;
         $this->documentType = $this->documentTypeRepository->findByUid($formData['type']);
+    }
+
+    /**
+     * Text copied from Word or a PDF can contain invisible control characters.
+     * XML does not allow them, the document could not be saved.
+     * A space replaces them, because Word uses one of them as a line break.
+     */
+    protected static function removeInvalidXmlCharacters(string $text): string
+    {
+        return preg_replace(
+            '/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]+/u',
+            ' ',
+            mb_scrub($text, 'UTF-8')
+        );
     }
 
     protected function getFields()
@@ -261,6 +292,9 @@ class FormDataReader
 
     public function uploadError()
     {
+        if ($this->storingFailed) {
+            return true;
+        }
 
         if ($this->formData['primaryFile'] && $this->formData['primaryFile']['error'] != 0) {
             return true;
@@ -286,11 +320,21 @@ class FormDataReader
 
         $fileName = explode('.', uniqid(time(), true))[0];
 
-        \TYPO3\CMS\Core\Utility\GeneralUtility::upload_copy_move($tmpFile['tmp_name'], $this->uploadPath . $fileName);
+        GeneralUtility::upload_copy_move($tmpFile['tmp_name'], $this->uploadPath . $fileName);
 
-        $finfo       = finfo_open(FILEINFO_MIME_TYPE);
-        $contentType = finfo_file($finfo, $this->uploadPath . $fileName);
-        finfo_close($finfo);
+        $contentType = '';
+        if (is_file($this->uploadPath . $fileName)) {
+            $finfo       = finfo_open(FILEINFO_MIME_TYPE);
+            $contentType = finfo_file($finfo, $this->uploadPath . $fileName);
+            finfo_close($finfo);
+        } else {
+            // The controller asks uploadError() and rejects the form.
+            $this->storingFailed = true;
+            GeneralUtility::makeInstance(LogManager::class)->getLogger(__CLASS__)->error(
+                'Upload failed, see UPLOAD_ERR_* in the PHP manual for the error number',
+                ['error' => $tmpFile['error'], 'size' => $tmpFile['size'], 'documentUid' => $this->formData['documentUid']]
+            );
+        }
 
         $ext = \EWW\Dpf\Service\FilenameGenerator::mimeToExtension($contentType);
         if ($ext !== '') {

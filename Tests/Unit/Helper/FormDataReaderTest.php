@@ -1,0 +1,158 @@
+<?php
+
+namespace TYPO3\CMS\Core\Utility {
+    if (!class_exists(GeneralUtility::class)) {
+        /** Stub: a plain copy instead of an upload, and a logger that collects messages. */
+        class GeneralUtility
+        {
+            public static $log = [];
+
+            public static function upload_copy_move($source, $destination)
+            {
+                return $source !== '' && @copy($source, $destination);
+            }
+
+            public static function makeInstance($class)
+            {
+                return new class {
+                    public function getLogger($name)
+                    {
+                        return $this;
+                    }
+
+                    public function __call($level, $arguments)
+                    {
+                        GeneralUtility::$log[] = $arguments;
+                    }
+                };
+            }
+        }
+    }
+}
+
+namespace TYPO3\CMS\Extbase\DomainObject {
+    if (!class_exists(AbstractEntity::class)) {
+        class AbstractEntity
+        {
+        }
+    }
+}
+
+namespace EWW\Dpf\Tests\Unit\Helper {
+
+    use EWW\Dpf\Domain\Model\File;
+    use EWW\Dpf\Helper\FormDataReader;
+    use PHPUnit\Framework\TestCase;
+    use TYPO3\CMS\Core\Utility\GeneralUtility;
+
+    class FormDataReaderTest extends TestCase
+    {
+        private $dir;
+
+        protected function setUp(): void
+        {
+            GeneralUtility::$log = [];
+            $this->dir = sys_get_temp_dir() . '/' . uniqid('dpf', true) . '/';
+            mkdir($this->dir);
+        }
+
+        protected function tearDown(): void
+        {
+            array_map('unlink', glob($this->dir . '*'));
+            rmdir($this->dir);
+        }
+
+        private function call($object, string $method, ...$arguments)
+        {
+            $reflection = new \ReflectionMethod($object, $method);
+            $reflection->setAccessible(true);
+            return $reflection->invoke($object, ...$arguments);
+        }
+
+        private function set($object, string $name, $value)
+        {
+            $property = new \ReflectionProperty($object, $name);
+            $property->setAccessible(true);
+            $property->setValue($object, $value);
+        }
+
+        private function reader(array $formData = []): FormDataReader
+        {
+            $reader = (new \ReflectionClass(FormDataReader::class))->newInstanceWithoutConstructor();
+            $this->set($reader, 'uploadPath', $this->dir);
+            $this->set($reader, 'documentTypeRepository', new class {
+                public function findByUid($uid)
+                {
+                    return null;
+                }
+            });
+            $reader->setFormData($formData + ['type' => '1', 'primaryFile' => null, 'secondaryFiles' => null, 'documentUid' => 0]);
+            return $reader;
+        }
+
+        /** @dataProvider metadataValues */
+        public function testMetadataHasOnlyCharactersThatXmlAllows($input, $expected)
+        {
+            $fields = $this->call($this->reader(['metadata' => ['1-2-0-3-0' => $input]]), 'getFields');
+            $this->assertSame($expected, $fields[0]->getValue());
+        }
+
+        public function metadataValues(): array
+        {
+            return [
+                'vertical tab from Word'  => ["first\x0Bsecond", 'first second'],
+                'record separator'        => ["non\x1Ebreaking", 'non breaking'],
+                'several in a row'        => ["a\x00\x01\x02b", 'a b'],
+                'U+FFFF'                  => ["a\u{FFFF}b", 'a b'],
+                'line breaks and tab'     => ["a\r\nb\tc", "a\r\nb\tc"],
+                'umlauts and mathematics' => ["Größe 𝑝 ≤ 5 % „x“", "Größe 𝑝 ≤ 5 % „x“"],
+                'invalid UTF-8 is not lost' => ["a\xFFb", 'a?b'],
+                'empty'                   => ['', ''],
+            ];
+        }
+
+        public function testFileLabelsAreCleanedToo()
+        {
+            $reader = $this->reader(['secFiles' => [7 => ['label' => "Full\x0Btext"]]]);
+            $property = new \ReflectionProperty($reader, 'formData');
+            $property->setAccessible(true);
+            $this->assertSame('Full text', $property->getValue($reader)['secFiles'][7]['label']);
+        }
+
+        public function testUploadIsStored()
+        {
+            file_put_contents($this->dir . 'source', "%PDF-1.4\n");
+            $reader = $this->reader();
+            $file = $this->call($reader, 'getUploadedFile', ['tmp_name' => $this->dir . 'source', 'name' => 'a.pdf', 'label' => '', 'size' => 9, 'error' => 0], true, new File());
+
+            $this->assertSame('application/pdf', $file->getContentType());
+            $this->assertFalse($reader->uploadError());
+            $this->assertSame([], GeneralUtility::$log);
+        }
+
+        public function testFailedUploadIsReportedWithItsReason()
+        {
+            $reader = $this->reader();
+            $warnings = [];
+            set_error_handler(function ($level, $message) use (&$warnings) {
+                $warnings[] = $message;
+                return true;
+            }, E_WARNING);
+            $file = $this->call($reader, 'getUploadedFile', ['tmp_name' => '', 'name' => 'big.pdf', 'label' => '', 'size' => 0, 'error' => 1], true, new File());
+            restore_error_handler();
+
+            $this->assertSame([], $warnings);
+            $this->assertSame('big.pdf', $file->getTitle(), 'The name is shown to the user');
+            $this->assertCount(1, GeneralUtility::$log);
+            $this->assertSame(1, GeneralUtility::$log[0][1]['error']);
+        }
+
+        public function testUploadThatCouldNotBeStoredIsAnError()
+        {
+            // PHP reports no error, but the file is not there. The document must not be saved with a dead link.
+            $reader = $this->reader();
+            @$this->call($reader, 'getUploadedFile', ['tmp_name' => $this->dir . 'missing', 'name' => 'a.pdf', 'label' => '', 'size' => 9, 'error' => 0], true, new File());
+            $this->assertTrue($reader->uploadError());
+        }
+    }
+}
