@@ -90,6 +90,11 @@ body {
 }
 
 
+/* TYPO3 sets a fixed height that is too small for the padding */
+.tx-dpf .btn-sm {
+    height: auto;
+}
+
 /* -- table setup ------------------------------------------------------------------------ */
 
 table.tx_dpf {
