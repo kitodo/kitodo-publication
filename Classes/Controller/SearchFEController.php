@@ -70,12 +70,13 @@ class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
     {
         // get session data
         $session = $this->getSessionData('tx_dpf_frontendsearch');
+        // The parameter can also be a text instead of a list, "??" handles both.
         // get action
-        $action = \TYPO3\CMS\Core\Utility\GeneralUtility::_GET('tx_dpf_frontendsearch')['action'];
+        $action = \TYPO3\CMS\Core\Utility\GeneralUtility::_GET('tx_dpf_frontendsearch')['action'] ?? null;
         // get query
-        $query = \TYPO3\CMS\Core\Utility\GeneralUtility::_POST('tx_dpf_frontendsearch')['query'];
+        $query = \TYPO3\CMS\Core\Utility\GeneralUtility::_POST('tx_dpf_frontendsearch')['query'] ?? null;
         // get current page
-        $currentPage = \TYPO3\CMS\Core\Utility\GeneralUtility::_GET('tx_dpf_frontendsearch')['@widget_0']['currentPage'];
+        $currentPage = \TYPO3\CMS\Core\Utility\GeneralUtility::_GET('tx_dpf_frontendsearch')['@widget_0']['currentPage'] ?? null;
 
         // set action
         if ($action == 'extendedSearch' ||

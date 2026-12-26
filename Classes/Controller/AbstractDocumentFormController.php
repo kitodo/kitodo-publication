@@ -149,6 +149,12 @@ abstract class AbstractDocumentFormController extends \TYPO3\CMS\Extbase\Mvc\Con
             die('Error: initializeNewAction');
         } elseif (array_key_exists('documentType', $requestArguments)) {
             $docTypeUid   = $this->request->getArgument('documentType');
+            try {
+                DocumentTypeGuard::assertAvailable($this->documentTypeRepository, $docTypeUid);
+            } catch (\InvalidArgumentException $exception) {
+                // Old links and bots ask for document types that do not exist any more.
+                $this->throwStatus(404);
+            }
             $documentType = $this->documentTypeRepository->findByUid($docTypeUid);
             $document     = $this->objectManager->get(Document::class);
             $document->setDocumentType($documentType);
