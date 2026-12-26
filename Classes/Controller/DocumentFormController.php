@@ -25,6 +25,20 @@ class DocumentFormController extends AbstractDocumentFormController
     }
 
     /**
+     * Only the backoffice reserves an id. An id from the public form could belong to another document.
+     */
+    public function initializeCreateAction()
+    {
+        if ($this->request->hasArgument('documentData')) {
+            $documentData = $this->request->getArgument('documentData');
+            unset($documentData['qucosaId']);
+            $this->request->setArgument('documentData', $documentData);
+        }
+
+        parent::initializeCreateAction();
+    }
+
+    /**
      * action create
      *
      * @param \EWW\Dpf\Domain\Model\DocumentForm $newDocumentForm

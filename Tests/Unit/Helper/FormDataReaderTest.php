@@ -230,6 +230,8 @@ namespace EWW\Dpf\Tests\Unit\Helper {
             $config = file_get_contents(__DIR__ . '/../../../ext_localconf.php');
             preg_match_all("/'DocumentForm'\\s*=>\\s*'([^']*)'/", $config, $matches);
             $this->assertSame(['list,new,create,cancel', 'list,new,create,cancel'], $matches[1]);
+            // Only the backoffice may reserve an id in Fedora.
+            $this->assertStringNotContainsString('fillOut', $config);
         }
     }
 }

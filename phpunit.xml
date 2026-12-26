@@ -11,6 +11,7 @@
             <file>Tests/Unit/Helper/ModsTest.php</file>
             <file>Tests/Unit/Helper/DocumentTypeGuardTest.php</file>
             <file>Tests/Unit/Helper/FormDataReaderTest.php</file>
+            <file>Tests/Unit/Controller/DocumentFormControllerTest.php</file>
             <file>Tests/Unit/Helper/LatestPublicationsQueryTest.php</file>
             <file>Tests/Unit/Services/MetsExporterTest.php</file>
             <file>Tests/Unit/Helper/DataCiteXmlTest.php</file>

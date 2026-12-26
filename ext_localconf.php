@@ -38,13 +38,13 @@ if (isset($GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['extbase']['commandControlle
     array(
         // Visitors only create documents. Never add show, edit, update or delete: they have no access check.
         'DocumentForm'     => 'list,new,create,cancel',
-        'AjaxDocumentForm' => 'group,fileGroup,field,deleteFile,primaryUpload,secondaryUpload,fillOut',
+        'AjaxDocumentForm' => 'group,fileGroup,field,deleteFile,primaryUpload,secondaryUpload',
         'Gnd'              => 'search',
     ),
     // non-cacheable actions
     array(
         'DocumentForm'     => 'list,new,create,cancel',
-        'AjaxDocumentForm' => 'group,fileGroup,field,deleteFile,primaryUpload,secondaryUpload,fillOut',
+        'AjaxDocumentForm' => 'group,fileGroup,field,deleteFile,primaryUpload,secondaryUpload',
         'Gnd'              => 'search',
     )
 );
