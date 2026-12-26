@@ -98,7 +98,22 @@ body {
 /* -- table setup ------------------------------------------------------------------------ */
 
 table.tx_dpf {
+    font-size: 15px;
+    background-color: #fff;
     border-bottom: 2px solid #ddd;
+}
+
+/* The stripes of TYPO3 and Bootstrap have nearly the same grey as the table */
+table.tx_dpf > tbody > tr:nth-of-type(odd) {
+    background-color: #fff;
+}
+
+table.tx_dpf > tbody > tr:nth-of-type(even) {
+    background-color: #edf1f4;
+}
+
+table.tx_dpf > tbody > tr:hover {
+    background-color: #dbe7f0;
 }
 
 table.tx_dpf .table_col_function {
@@ -109,10 +124,22 @@ table.tx_dpf .table_col_function {
 /* Room for two tidy rows of buttons in the document list */
 table.tx_dpf .table_col_function .btn {
     margin: 2px 0;
+    font-size: 13px;
+}
+
+table.tx_dpf .small {
+    font-size: 13px;
+    color: #555;
 }
 
 .btn-group + table.tx_dpf .table_col_function {
     width: 330px;
+    min-width: 158px;
+}
+
+/* Break only words that do not fit the title column */
+.btn-group + table.tx_dpf > tbody > tr > td:first-child {
+    word-break: break-word;
 }
 
 /* TYPO3 keeps table headers on one line, which makes the table too wide */
@@ -126,6 +153,7 @@ table.tx_dpf > thead > tr > th {
 
 table.tx_dpf th.title {
   width: 300px;
+  min-width: 200px;
 }
 
 table.tx_dpf .table_col_function a {
@@ -133,7 +161,35 @@ table.tx_dpf .table_col_function a {
 }
 
 table.tx_dpf > tbody > tr > td {
-    vertical-align: middle;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    border-top-color: #bbb;
+    vertical-align: top;
+}
+
+table.tx_dpf > thead > tr > th,
+table.tx_dpf > tbody > tr > td {
+    padding-left: 7px;
+    padding-right: 6px;
+}
+
+table.tx_dpf > tbody > tr > td + td {
+    border-left: 1px solid #dfe4e8;
+}
+
+table.tx_dpf > tbody > tr > td.table_col_function {
+    padding-right: 8px;
+}
+
+table.tx_dpf > tbody > tr > td:first-child > a {
+    font-weight: bold;
+    color: #23527c;
+}
+
+/* Long lists scroll, so the browser search still finds every name */
+table.tx_dpf .authors {
+    max-height: 203px;
+    overflow-y: auto;
 }
 
 .searchForm {

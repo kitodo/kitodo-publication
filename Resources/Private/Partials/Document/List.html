@@ -36,8 +36,6 @@
         <th class="xcol-md-4 title">{f:translate(key: 'manager.document.title')}</th>
         <th class="xcol-md-2">{f:translate(key: 'manager.document.authors')}</th>
         <th class="xcol-md-3">{f:translate(key: 'manager.document.processNumber')}</th>
-        <th class="xcol-md-2">{f:translate(key: 'manager.document.publishedDate')}</th>
-        <th class="xcol-md-2">{f:translate(key: 'manager.document.datasetIdentifier')}</th>
         <th class="xcol-md-2">{f:translate(key: 'manager.document.state')}</th>
         <th class="xcol-md-2">{f:translate(key: 'manager.document.type')}</th>
         <th class="xcol-md-2"><!-- ACTIONS --></th>
@@ -49,25 +47,31 @@
                 <f:link.action action="edit" controller="DocumentFormBE" arguments="{document : document}">
                     {document.title}
                 </f:link.action>
+                <div class="small text-muted">
+                    {f:translate(key: 'manager.document.qucosaId')}:
+                    <f:if condition="{document.objectIdentifier}">
+                        <f:then>{document.objectIdentifier}</f:then>
+                        <f:else>–</f:else>
+                    </f:if>
+                </div>
+                <div class="small text-muted">
+                    {f:translate(key: 'manager.document.publishedDate')}:
+                    <f:if condition="{document.dateIssued}">
+                        <f:then><f:format.date date="{document.dateIssued}" format="d.m.Y"/></f:then>
+                        <f:else>–</f:else>
+                    </f:if>
+                </div>
             </td>
             <td>
-                <f:for each="{document.authors}" as="author" iteration="itemIterator">
-                    {author}
-                    <f:if condition="{itemIterator.isLast}">
-                        <f:then></f:then>
-                        <f:else>;</f:else>
-                    </f:if>
-                </f:for>
+                <div class="authors">
+                    <f:for each="{document.authors}" as="author" iteration="itemIterator">
+                        {author}<f:if condition="{itemIterator.isLast}"><f:else>;</f:else></f:if>
+                    </f:for>
+                </div>
             </td>
-             <td>
+            <td class="text-nowrap">
                {document.processNumber}
             </td>
-            <td>
-                <f:if condition="{document.dateIssued}">
-                    <f:format.date date="{document.dateIssued}" format="d.m.Y"/>
-                </f:if>
-            </td>
-            <td>{document.objectIdentifier}</td>
             <td>
                 <f:if condition="{document.isNew}">
                     <f:then>
@@ -125,14 +129,15 @@
                 </f:alias>
 
                 <f:link.action action="convertTemplate" arguments="{document : document}" class="btn btn-xs btn-default"
+                                title="{f:translate(key: 'manager.createTemplate')}"
                                 additionalAttributes="{data-documenttitle: document.title,data-toggle: 'modal',data-target: '#confirmTemplate'}">
-                  {f:translate(key: 'manager.createTemplate')}
+                  <span class="glyphicon glyphicon-bookmark" aria-hidden="true"></span>
                 </f:link.action>
 
                 <f:link.action action="discard" arguments="{document : document}" class="btn btn-xs btn-warning"
+                               title="{f:translate(key: 'manager.discard')}"
                                additionalAttributes="{data-documenttitle: document.title,data-toggle: 'modal',data-target: '#confirmDiscard'}">
                     <span class="glyphicon glyphicon-trash" aria-hidden="true"></span>
-                    {f:translate(key: 'manager.discard')}
                 </f:link.action>
 
                 <f:if condition="{document.ingestRemote}">

@@ -257,8 +257,8 @@
 		<trans-unit id="manager.document.authors">
 			<source>Authors</source>
 		</trans-unit>
-		<trans-unit id="manager.document.datasetIdentifier">
-			<source>Dateset Identifier</source>
+		<trans-unit id="manager.document.qucosaId">
+			<source>Qucosa ID</source>
 		</trans-unit>
 		<trans-unit id="manager.document.processNumber">
 			<source>Process Number</source>

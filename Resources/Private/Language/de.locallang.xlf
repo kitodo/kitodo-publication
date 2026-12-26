@@ -342,13 +342,13 @@
 			<source>Authors</source>
 			<target>Autoren</target>
 		</trans-unit>
-		<trans-unit id="manager.document.datasetIdentifier" approved="yes">
-			<source>Dateset Identifier</source>
-			<target>Dateset Identifier</target>
+		<trans-unit id="manager.document.qucosaId" approved="yes">
+			<source>Qucosa ID</source>
+			<target>Qucosa-ID</target>
 		</trans-unit>
 		<trans-unit id="manager.document.processNumber" approved="yes">
 			<source>Process Number</source>
-			<target>Vorgangsnummer</target>
+			<target>Vorgangs&#173;nummer</target>
 		</trans-unit>
 		<trans-unit id="manager.document.publishedDate" approved="yes">
 			<source>Published Date</source>
