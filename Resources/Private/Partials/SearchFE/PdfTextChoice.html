@@ -1,0 +1,49 @@
+<f:comment>
+    <!--
+    This file is part of the TYPO3 CMS project.
+
+    It is free software; you can redistribute it and/or modify it under
+    the terms of the GNU General Public License, either version 2
+    of the License, or any later version.
+
+    For the full copyright and license information, please read the
+    LICENSE.txt file that was distributed with this source code.
+
+    The TYPO3 project - inspiring people to share!
+    -->
+</f:comment>
+
+<f:if condition="{choice.metadata} || {choice.active}">
+    <f:then>
+        <ul class="search-scope">
+            <li>
+                <f:if condition="{choice.active}">
+                    <f:then>
+                        <f:link.action action="search" arguments="{pdfText: 0}"><f:translate key="search.scope.metadata"/> <span>({choice.metadata})</span></f:link.action>
+                    </f:then>
+                    <f:else>
+                        <strong aria-current="true"><f:translate key="search.scope.metadata"/> <span>({choice.metadata})</span></strong>
+                    </f:else>
+                </f:if>
+            </li>
+            <li>
+                <f:if condition="{choice.active}">
+                    <f:then>
+                        <strong aria-current="true"><f:translate key="search.scope.pdfText"/> <span>({choice.all})</span></strong>
+                    </f:then>
+                    <f:else>
+                        <f:link.action action="search" arguments="{pdfText: 1}"><f:translate key="search.scope.pdfText"/> <span>({choice.all})</span></f:link.action>
+                    </f:else>
+                </f:if>
+            </li>
+        </ul>
+    </f:then>
+    <f:else>
+        <div class="search-only-pdf-text">
+            <p><f:translate key="search.scope.nothingInMetadata"/> <strong>{query.fulltext}</strong></p>
+            <f:link.action action="search" arguments="{pdfText: 1}" class="btn btn-default">
+                <f:translate key="search.scope.showPdfText"/> ({choice.all})
+            </f:link.action>
+        </div>
+    </f:else>
+</f:if>

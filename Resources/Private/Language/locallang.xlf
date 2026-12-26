@@ -494,6 +494,33 @@ Date: ###DATE###
 		<trans-unit id="search.resultList.nothingFound">
 			<source>No results for your search.</source>
 		</trans-unit>
+		<trans-unit id="search.scope.metadata">
+			<source>Title and description</source>
+		</trans-unit>
+		<trans-unit id="search.scope.nothingInMetadata">
+			<source>No results in title and description for:</source>
+		</trans-unit>
+		<trans-unit id="search.scope.pdfText">
+			<source>Also in the PDF text</source>
+		</trans-unit>
+		<trans-unit id="search.scope.showPdfText">
+			<source>Show results from the PDF text</source>
+		</trans-unit>
+		<trans-unit id="search.resultList.pdfTextAlso">
+			<source>Also in the PDF text</source>
+		</trans-unit>
+		<trans-unit id="search.resultList.pdfTextManyMore">
+			<source>and more than 10 more</source>
+		</trans-unit>
+		<trans-unit id="search.resultList.pdfTextMore">
+			<source>and %s more</source>
+		</trans-unit>
+		<trans-unit id="search.resultList.pdfTextOnly">
+			<source>Only in the PDF text</source>
+		</trans-unit>
+		<trans-unit id="search.resultList.pdfTextPage">
+			<source>page %s</source>
+		</trans-unit>
 		<trans-unit id="search.resultList.publicationDate">
 			<source>Publication date</source>
 		</trans-unit>

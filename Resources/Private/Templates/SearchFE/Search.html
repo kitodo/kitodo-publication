@@ -46,17 +46,24 @@
     </f:if>
     <f:if condition="{query}">
     <div class="search-results">
-        <f:if condition="{resultList.total} > 1">
+        <f:if condition="{pdfTextChoice}">
             <f:then>
-                <span>{resultList.total} <f:translate key="search.resultList.documentsFound"/></span>
+                <f:render partial="SearchFE/PdfTextChoice" arguments="{choice: pdfTextChoice, query: query}"/>
             </f:then>
             <f:else>
-                <f:if condition="{resultList.total} == 1">
+                <f:if condition="{resultList.total} > 1">
                     <f:then>
                         <span>{resultList.total} <f:translate key="search.resultList.documentsFound"/></span>
                     </f:then>
                     <f:else>
-                        <span><f:translate key="search.resultList.nothingFound"/></span>
+                        <f:if condition="{resultList.total} == 1">
+                            <f:then>
+                                <span>{resultList.total} <f:translate key="search.resultList.documentsFound"/></span>
+                            </f:then>
+                            <f:else>
+                                <span><f:translate key="search.resultList.nothingFound"/></span>
+                            </f:else>
+                        </f:if>
                     </f:else>
                 </f:if>
             </f:else>

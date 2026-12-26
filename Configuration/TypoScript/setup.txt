@@ -54,6 +54,7 @@ plugin.tx_dpf {
 			apiPid = {$plugin.tx_dpf.settings.apiPid}
 			landingPage = {$plugin.tx_dpf.settings.landingPage}
 			searchResultsPid = {$plugin.tx_dpf.settings.searchResultsPid}
+			pdfTextSearch = {$plugin.tx_dpf.settings.pdfTextSearch}
 
 			afterDocSavedRedirectPage =
 			redisHost = {$plugin.tx_dpf.settings.redisHost}

@@ -459,4 +459,79 @@ ul.error-files-backbutton li {
   display: flow-root;
 }
 
+/* switch between the normal results and the results with PDF text */
+.tx-dpf .search-scope {
+  display: flex;
+  align-items: flex-end;
+  gap: 0 4px;
+  margin: 0 0 14px;
+  padding: 0;
+  border-bottom: 1px solid #ccc;
+}
+
+/* the site styles add bullets and spacing to lists */
+.tx-dpf .search-scope li {
+  margin: 0 0 -1px;
+  padding: 0;
+  list-style: none;
+  background: none;
+}
+
+.tx-dpf .search-scope li:before {
+  content: none;
+}
+
+.tx-dpf .search-scope a,
+.tx-dpf .search-scope strong {
+  display: block;
+  padding: 9px clamp(8px, 2.5vw, 14px);
+  border: 1px solid transparent;
+  border-radius: 4px 4px 0 0;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.tx-dpf .search-scope a:hover,
+.tx-dpf .search-scope a:focus {
+  background: #efefef;
+  text-decoration: underline;
+}
+
+.tx-dpf .search-scope strong {
+  border-color: #ccc #ccc #fff;
+  background: #fff;
+  color: #333;
+}
+
+.tx-dpf .search-scope span {
+  color: #595959;
+  font-weight: normal;
+}
+
+.tx-dpf .search-only-pdf-text .btn {
+  margin: 12px 0 20px;
+}
+
+/* author and date float in the bottom margin, the PDF text comes below them */
+.tx-dpf .tx-dlf-listview-list dl.with-pdf-text {
+  margin-bottom: 0;
+}
+
+.tx-dpf .tx-dlf-listview-list .pdf-text {
+  clear: both;
+  padding-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.tx-dpf .tx-dlf-listview-list .pdf-text strong {
+  color: #595959;
+  font-size: 0.85em;
+}
+
+.tx-dpf .tx-dlf-listview-list .pdf-text mark {
+  padding: 0;
+  background: #ffeb99;
+  color: inherit;
+}
+
 /* EOF */

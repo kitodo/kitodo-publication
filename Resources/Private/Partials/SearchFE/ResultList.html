@@ -19,7 +19,7 @@
         <f:if condition="{entry._source._dissemination}">
             <f:then>
                 <li>
-                    <dl>
+                    <dl class="{f:if(condition: entry.pdfText, then: 'with-pdf-text')}">
                         <dd>
                             <dpf:calcIndex currentIndex="{eIterator.cycle}" currentPage="{currentPage}"
                                            itemsPerPage="{settings.list.paginate.itemsPerPage}"/>
@@ -50,6 +50,31 @@
                                 </f:else>
                             </f:if>
                         </dd>
+                        <f:if condition="{entry.pdfText}">
+                            <dd class="pdf-text">
+                                <strong>
+                                    <f:if condition="{entry.pdfText.only}">
+                                        <f:then><f:translate key="search.resultList.pdfTextOnly"/></f:then>
+                                        <f:else><f:translate key="search.resultList.pdfTextAlso"/></f:else>
+                                    </f:if><f:if condition="{entry.pdfText.page}">:
+                                        <f:translate key="search.resultList.pdfTextPage" arguments="{0: entry.pdfText.page}"/>
+                                        <f:if condition="{entry.pdfText.more} > 10">
+                                            <f:then><f:translate key="search.resultList.pdfTextManyMore"/></f:then>
+                                            <f:else>
+                                                <f:if condition="{entry.pdfText.more}">
+                                                    <f:translate key="search.resultList.pdfTextMore" arguments="{0: entry.pdfText.more}"/>
+                                                </f:if>
+                                            </f:else>
+                                        </f:if>
+                                    </f:if>
+                                    <f:if condition="{entry.pdfText.file}">({entry.pdfText.file})</f:if>
+                                </strong>
+                                <f:comment>The snippet is escaped in PdfTextSearch::describe().</f:comment>
+                                <f:if condition="{entry.pdfText.snippet}">
+                                    <br/><f:format.raw>{entry.pdfText.snippet}</f:format.raw>
+                                </f:if>
+                            </dd>
+                        </f:if>
                     </dl>
                 </li>
             </f:then>

@@ -5,6 +5,21 @@ namespace TYPO3\CMS\Core\Utility {
         /** Stub: a plain copy instead of an upload, and a logger that collects messages. */
         class GeneralUtility
         {
+            public static function _GET($name)
+            {
+                return $_GET[$name] ?? null;
+            }
+
+            public static function removeXSS($value)
+            {
+                return $value;
+            }
+
+            public static function _POST($name)
+            {
+                return $_POST[$name] ?? null;
+            }
+
             public static $log = [];
 
             public static function upload_copy_move($source, $destination)

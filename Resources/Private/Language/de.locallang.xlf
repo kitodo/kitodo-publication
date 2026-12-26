@@ -678,6 +678,42 @@ Sächsische Landesbibliothek- Staats- und Universitätsbibliothek Dresden
 			<source>No results for your search.</source>
 			<target>Keine Ergebnisse für Ihre Suche.</target>
 		</trans-unit>
+		<trans-unit id="search.scope.metadata" approved="yes">
+			<source>Title and description</source>
+			<target>Titel und Beschreibung</target>
+		</trans-unit>
+		<trans-unit id="search.scope.nothingInMetadata" approved="yes">
+			<source>No results in title and description for:</source>
+			<target>Keine Treffer in Titel und Beschreibung für:</target>
+		</trans-unit>
+		<trans-unit id="search.scope.pdfText" approved="yes">
+			<source>Also in the PDF text</source>
+			<target>Auch im PDF-Text</target>
+		</trans-unit>
+		<trans-unit id="search.scope.showPdfText" approved="yes">
+			<source>Show results from the PDF text</source>
+			<target>Treffer im PDF-Text anzeigen</target>
+		</trans-unit>
+		<trans-unit id="search.resultList.pdfTextAlso" approved="yes">
+			<source>Also in the PDF text</source>
+			<target>Auch im PDF-Text</target>
+		</trans-unit>
+		<trans-unit id="search.resultList.pdfTextManyMore" approved="yes">
+			<source>and more than 10 more</source>
+			<target>und mehr als 10 weitere</target>
+		</trans-unit>
+		<trans-unit id="search.resultList.pdfTextMore" approved="yes">
+			<source>and %s more</source>
+			<target>und %s weitere</target>
+		</trans-unit>
+		<trans-unit id="search.resultList.pdfTextOnly" approved="yes">
+			<source>Only in the PDF text</source>
+			<target>Nur im PDF-Text</target>
+		</trans-unit>
+		<trans-unit id="search.resultList.pdfTextPage" approved="yes">
+			<source>page %s</source>
+			<target>Seite %s</target>
+		</trans-unit>
 		<trans-unit id="search.resultList.publicationDate" approved="yes">
 			<source>Publication date</source>
 			<target>Veröffentlichungsdatum</target>

@@ -1,0 +1,232 @@
+<?php
+
+namespace TYPO3\CMS\Extbase\Mvc\Controller {
+    if (!class_exists(ActionController::class)) {
+        class ActionController
+        {
+        }
+    }
+}
+
+namespace TYPO3\CMS\Core\Utility {
+    if (!class_exists(MathUtility::class)) {
+        class MathUtility
+        {
+            public static function forceIntegerInRange($value, $min)
+            {
+                return max((int) $value, $min);
+            }
+        }
+    }
+}
+
+namespace EWW\Dpf\Tests\Unit\Controller {
+
+    // contains the replacement for GeneralUtility
+    require_once __DIR__ . '/../Helper/FormDataReaderTest.php';
+
+    use EWW\Dpf\Controller\SearchFEController;
+    use PHPUnit\Framework\TestCase;
+
+    class SearchFEControllerTest extends TestCase
+    {
+        private $get;
+        private $post;
+
+        protected function setUp(): void
+        {
+            $this->get = $_GET;
+            $this->post = $_POST;
+        }
+
+        protected function tearDown(): void
+        {
+            $_GET = $this->get;
+            $_POST = $this->post;
+            TestSearchFEController::$session = [];
+        }
+
+        /** Runs a search request and returns the controller. */
+        private function search(array $get, array $post, array $session, $pdfTextSearch = '1', $failingCount = false)
+        {
+            $_GET = ['tx_dpf_frontendsearch' => $get + ['action' => 'search']];
+            $_POST = [];
+            if ($post) {
+                $_POST = ['tx_dpf_frontendsearch' => ['query' => $post]];
+            }
+            TestSearchFEController::$session = [];
+            if ($session) {
+                TestSearchFEController::$session = ['search' => $session];
+            }
+
+            $controller = new TestSearchFEController();
+            $controller->prepare($pdfTextSearch, $failingCount);
+            $controller->searchAction();
+
+            return $controller;
+        }
+
+        public function testNewSearchShowsNormalResultsAndOffersPdfText()
+        {
+            $session = ['query' => ['fulltext' => 'old', 'pdfText' => true], 'currentPage' => 3];
+            $controller = $this->search([], ['fulltext' => 'karl may'], $session);
+
+            $this->assertSame(13, $controller->assigned()['resultList']['total']);
+            $this->assertSame(['active' => false, 'metadata' => 13, 'all' => 60], $controller->assigned()['pdfTextChoice']);
+            $this->assertSame(1, $controller->assigned()['currentPage']);
+        }
+
+        public function testSwitchShowsPdfTextFromFirstPage()
+        {
+            $session = ['query' => ['fulltext' => 'karl may'], 'currentPage' => 3];
+            $controller = $this->search(['pdfText' => '1'], [], $session);
+
+            $this->assertSame(60, $controller->assigned()['resultList']['total']);
+            $this->assertTrue($controller->assigned()['pdfTextChoice']['active']);
+            $this->assertSame(1, $controller->assigned()['currentPage']);
+            $this->assertArrayHasKey('pdfText', $controller->assigned()['resultList']['hits'][0]);
+        }
+
+        public function testShowsPageInPdfTextOnly()
+        {
+            $session = ['query' => ['fulltext' => 'karl may'], 'currentPage' => 1];
+
+            $controller = $this->search(['pdfText' => '1'], [], $session);
+            $this->assertSame(47, $controller->assigned()['resultList']['hits'][0]['pdfText']['page']);
+
+            $controller = $this->search(['pdfText' => '0'], [], $session);
+            $this->assertCount(2, $controller->queries);
+        }
+
+        public function testFailedPageLookupKeepsResults()
+        {
+            $session = ['query' => ['fulltext' => 'karl may'], 'currentPage' => 1];
+            $controller = $this->search(['pdfText' => '1'], [], $session, '1', true);
+
+            $hit = $controller->assigned()['resultList']['hits'][0];
+            $this->assertSame('Karl May …', $hit['pdfText']['snippet']);
+            $this->assertNull($hit['pdfText']['page']);
+        }
+
+        public function testPagingKeepsPdfText()
+        {
+            $session = ['query' => ['fulltext' => 'karl may', 'pdfText' => true], 'currentPage' => 1];
+            $controller = $this->search(['@widget_0' => ['currentPage' => '2']], [], $session);
+
+            $this->assertSame(60, $controller->assigned()['resultList']['total']);
+            $this->assertSame(2, $controller->assigned()['currentPage']);
+            $this->assertSame(20, $controller->queries[0]['body']['from']);
+        }
+
+        public function testPagingWithSwitchInUrlKeepsPage()
+        {
+            $session = ['query' => ['fulltext' => 'karl may'], 'currentPage' => 1];
+            $controller = $this->search(['pdfText' => '1', '@widget_0' => ['currentPage' => '2']], [], $session);
+
+            $this->assertSame(2, $controller->assigned()['currentPage']);
+        }
+
+        public function testSwitchBackShowsNormalResults()
+        {
+            $session = ['query' => ['fulltext' => 'karl may', 'pdfText' => true], 'currentPage' => 2];
+            $controller = $this->search(['pdfText' => '0'], [], $session);
+
+            $this->assertSame(13, $controller->assigned()['resultList']['total']);
+            $this->assertFalse($controller->assigned()['pdfTextChoice']['active']);
+            $this->assertSame(1, $controller->assigned()['currentPage']);
+        }
+
+        public function testNothingChangesIfSwitchedOff()
+        {
+            $session = ['query' => ['fulltext' => 'karl may'], 'currentPage' => 1];
+            $controller = $this->search(['pdfText' => '1'], [], $session, '0');
+
+            $this->assertCount(1, $controller->queries);
+            $this->assertSame(13, $controller->assigned()['resultList']['total']);
+            $this->assertArrayNotHasKey('pdfTextChoice', $controller->assigned());
+        }
+
+        public function testFailedCountKeepsResults()
+        {
+            $controller = $this->search([], ['fulltext' => 'karl may'], [], '1', true);
+
+            $this->assertSame(13, $controller->assigned()['resultList']['total']);
+            $this->assertNull($controller->assigned()['pdfTextChoice']);
+        }
+
+        public function testNumberHasNoPdfTextSearch()
+        {
+            $controller = $this->search([], ['fulltext' => '12345'], []);
+
+            $this->assertCount(1, $controller->queries);
+            $this->assertNull($controller->assigned()['pdfTextChoice']);
+        }
+    }
+
+    /** Search controller without session, repositories and Elasticsearch. */
+    class TestSearchFEController extends SearchFEController
+    {
+        public static $session = [];
+        public $queries = [];
+        public $settings;
+        public $view;
+        private $failingCount;
+
+        public function prepare($pdfTextSearch, $failingCount)
+        {
+            $this->failingCount = $failingCount;
+            $this->settings = ['pdfTextSearch' => $pdfTextSearch, 'list' => ['paginate' => ['itemsPerPage' => 20]]];
+            $this->view = new class {
+                public $values = [];
+
+                public function assign($name, $value)
+                {
+                    $this->values[$name] = $value;
+                }
+            };
+        }
+
+        public function assigned()
+        {
+            return $this->view->values;
+        }
+
+        public function getSessionData($key)
+        {
+            return self::$session;
+        }
+
+        public function setSessionData($key, $data)
+        {
+            self::$session = $data;
+        }
+
+        public function resultsFilter($query, $showDeleted = false)
+        {
+            return $query;
+        }
+
+        public function getResultList($query, $type)
+        {
+            $this->queries[] = $query;
+            if ($this->failingCount && count($this->queries) > 1) {
+                throw new \Exception('Elasticsearch is down');
+            }
+            if (isset($query['body']['script_fields'])) {
+                return ['total' => 1, 'hits' => [['_id' => 'qucosa:1/ATT-0', 'fields' => ['pages' => [47]]]]];
+            }
+            $total = 13;
+            if (strpos(json_encode($query), 'pdf_text') !== false) {
+                $total = 60;
+            }
+
+            $file = ['_id' => 'qucosa:1/ATT-0', 'highlight' => ['fulltext' => ['Karl May']]];
+
+            return ['total' => $total, 'hits' => [[
+                '_id' => 'qucosa:1',
+                'matched_queries' => ['pdf_text'],
+                'inner_hits' => ['datastream' => ['hits' => ['hits' => [$file]]]],
+            ]]];
+        }
+    }
+}

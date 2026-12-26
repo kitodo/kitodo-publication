@@ -15,6 +15,7 @@ namespace EWW\Dpf\Controller;
  */
 
 use EWW\Dpf\Helper\LatestPublicationsQuery;
+use EWW\Dpf\Helper\PdfTextSearch;
 use TYPO3\CMS\Core\Log\LogManager;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\MathUtility;
@@ -93,6 +94,12 @@ class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
         } else {
             // restore query
             $this->query = (!empty($session[$this->action]['query'])) ? $session[$this->action]['query'] : array();
+            // switch between the normal results and the results with PDF text
+            $pdfText = \TYPO3\CMS\Core\Utility\GeneralUtility::_GET('tx_dpf_frontendsearch')['pdfText'] ?? null;
+            if ($pdfText !== null && $this->action == 'search' && $this->query) {
+                $this->query['pdfText'] = !empty($pdfText);
+                $currentPage = $currentPage ?: 1;
+            }
             // set current page
             if ((!empty($currentPage))) {
                 $this->currentPage = MathUtility::forceIntegerInRange($currentPage, 1);
@@ -125,7 +132,11 @@ class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
         try {
             if (!empty($this->query['fulltext'])) {
                 $query = $this->searchFulltext($this->query['fulltext']);
-                $this->resultList = $this->getResults($query);
+                if (empty($this->settings['pdfTextSearch'])) {
+                    $this->resultList = $this->getResults($query);
+                } else {
+                    $this->searchWithPdfTextChoice($query);
+                }
                 $this->setSession();
                 $this->viewAssign();
             } else {
@@ -143,6 +154,80 @@ class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
                 true
             );
         }
+    }
+
+    /**
+     * Loads the result list with or without the PDF text, and the number of documents for the other choice.
+     *
+     * @param array $query
+     * @return void
+     */
+    private function searchWithPdfTextChoice($query)
+    {
+        $this->view->assign('pdfTextChoice', null);
+
+        $pdfTextQuery = PdfTextSearch::extend($query, $this->query['fulltext']);
+        $active = !empty($this->query['pdfText']) && $pdfTextQuery !== $query;
+        $otherQuery = $pdfTextQuery;
+        if ($active) {
+            $otherQuery = $query;
+            $query = $pdfTextQuery;
+        }
+
+        $this->resultList = $this->getResults($query);
+        if ($otherQuery === $query) {
+            return;
+        }
+
+        if ($active) {
+            $this->describePdfText();
+        }
+
+        try {
+            $otherQuery['body']['size'] = 0;
+            $total = (int) $this->resultList['total'];
+            $otherTotal = (int) $this->getResultList($otherQuery, $this->type)['total'];
+            $choice = PdfTextSearch::choice($active, $total, $otherTotal);
+            if ($active) {
+                $choice = PdfTextSearch::choice($active, $otherTotal, $total);
+            }
+            $this->view->assign('pdfTextChoice', $choice);
+        } catch (\Exception $exception) {
+            // The results are there, only the switch is missing.
+            $this->logError('PDF text search: ' . $exception->getMessage());
+        }
+    }
+
+    /**
+     * Adds a passage of the PDF text and its page to the hits.
+     *
+     * @return void
+     */
+    private function describePdfText()
+    {
+        $hits = $this->resultList['hits'] ?? [];
+        $pages = [];
+        try {
+            $pageQuery = PdfTextSearch::pageQuery($hits, $this->query['fulltext']);
+            if ($pageQuery) {
+                $pages = PdfTextSearch::pages($this->getResultList($pageQuery, $this->type));
+            }
+        } catch (\Exception $exception) {
+            $this->logError('Pages of the PDF text: ' . $exception->getMessage());
+        }
+
+        foreach (PdfTextSearch::describe($hits, $this->query['fulltext'], $pages) as $key => $note) {
+            $this->resultList['hits'][$key]['pdfText'] = $note;
+        }
+    }
+
+    /**
+     * @param string $message
+     * @return void
+     */
+    protected function logError($message)
+    {
+        GeneralUtility::makeInstance(LogManager::class)->getLogger(__CLASS__)->error($message);
     }
 
     /**
@@ -206,8 +291,7 @@ class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
                 $this->view->assign('latest', $this->getResultList($query, $this->type)['hits']);
             }
         } catch (\Exception $exception) {
-            GeneralUtility::makeInstance(LogManager::class)->getLogger(__CLASS__)
-                ->error('Latest publications: ' . $exception->getMessage());
+            $this->logError('Latest publications: ' . $exception->getMessage());
         }
     }
 
