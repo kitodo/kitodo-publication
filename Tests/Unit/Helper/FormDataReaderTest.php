@@ -52,6 +52,12 @@ namespace EWW\Dpf\Tests\Unit\Helper {
         {
             return true;
         }
+
+        /** Reading the file list needs the TYPO3 configuration. */
+        protected function getNewAndUpdatedFiles()
+        {
+            return [];
+        }
     }
 
     class FormDataReaderTest extends TestCase
@@ -189,6 +195,34 @@ namespace EWW\Dpf\Tests\Unit\Helper {
                     'primFile' => [7 => ['label' => 'x']], 'secFiles' => [8 => ['label' => 'x']], 'deleteFile' => [9],
                 ])
             );
+        }
+
+        /** @dataProvider qucosaIds */
+        public function testOnlyWellFormedQucosaIdsAreAccepted($input, $expected)
+        {
+            $reader = $this->reader(['metadata' => [], 'deleteFile' => null, 'validDocument' => '', 'qucosaId' => $input]);
+            $this->set($reader, 'documentType', new class {
+                public function __call($name, $arguments)
+                {
+                    return '1';
+                }
+            });
+
+            $this->assertSame($expected, $reader->getDocumentForm()->getQucosaId());
+        }
+
+        public function qucosaIds(): array
+        {
+            return [
+                'reserved id' => ['qucosa:103900', 'qucosa:103900'],
+                'not reserved yet' => ['', ''],
+                'missing' => [null, ''],
+                'extra header' => ["qucosa:1\r\nX-On-Behalf-Of: other", ''],
+                'line break at the end' => ["qucosa:1\n", ''],
+                'other namespace' => ['fedora-system:1', ''],
+                'other text' => ['abc', ''],
+                'list' => [['qucosa:1'], ''],
+            ];
         }
 
         public function testFrontendFormOffersOnlyActionsForNewDocuments()

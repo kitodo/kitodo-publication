@@ -382,6 +382,19 @@ class FormDataReader
         return $file;
     }
 
+    /**
+     * The id comes from a hidden form field and later goes into a request header.
+     * Without a valid id, a new one is reserved when the document is released.
+     */
+    protected function getQucosaId(): string
+    {
+        $qucosaId = $this->formData['qucosaId'] ?? '';
+        if (is_string($qucosaId) && preg_match('/\Aqucosa:[0-9]+\z/', $qucosaId)) {
+            return $qucosaId;
+        }
+        return '';
+    }
+
     public function getDocumentForm()
     {
 
@@ -392,7 +405,7 @@ class FormDataReader
         $documentForm->setDisplayName($this->documentType->getDisplayName());
         $documentForm->setName($this->documentType->getName());
         $documentForm->setDocumentUid($this->formData['documentUid']);
-        $documentForm->setQucosaId($this->formData['qucosaId']);
+        $documentForm->setQucosaId($this->getQucosaId());
         $documentForm->setValid(!empty($this->formData['validDocument']));
 
         $documentData = array();
