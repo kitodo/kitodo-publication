@@ -149,6 +149,15 @@ class FormDataReader
     }
 
     /**
+     * For a new document. The uids come from the request, so without this
+     * a visitor could change documents and files of others.
+     */
+    public static function withoutExistingRecords(array $formData): array
+    {
+        return array_diff_key($formData, array_flip(['documentUid', 'primFile', 'secFiles', 'deleteFile']));
+    }
+
+    /**
      * Text copied from Word or a PDF can contain invisible control characters.
      * XML does not allow them, the document could not be saved.
      * A space replaces them, because Word uses one of them as a line break.
@@ -311,6 +320,11 @@ class FormDataReader
         return false;
     }
 
+    protected function isUploadedFile($path): bool
+    {
+        return is_string($path) && is_uploaded_file($path);
+    }
+
     protected function getUploadedFile($tmpFile, $primary = false, \EWW\Dpf\Domain\Model\File $file = null)
     {
 
@@ -320,7 +334,10 @@ class FormDataReader
 
         $fileName = explode('.', uniqid(time(), true))[0];
 
-        GeneralUtility::upload_copy_move($tmpFile['tmp_name'], $this->uploadPath . $fileName);
+        // The path can come from a normal form field. upload_copy_move() would copy any server file or URL.
+        if ($this->isUploadedFile($tmpFile['tmp_name'])) {
+            GeneralUtility::upload_copy_move($tmpFile['tmp_name'], $this->uploadPath . $fileName);
+        }
 
         $contentType = '';
         if (is_file($this->uploadPath . $fileName)) {

@@ -36,13 +36,14 @@ if (isset($GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['extbase']['commandControlle
     'EWW.' . $_EXTKEY,
     'Qucosaform',
     array(
-        'DocumentForm'     => 'list,show,new,create,edit,update,delete,cancel',
+        // Visitors only create documents. Never add show, edit, update or delete: they have no access check.
+        'DocumentForm'     => 'list,new,create,cancel',
         'AjaxDocumentForm' => 'group,fileGroup,field,deleteFile,primaryUpload,secondaryUpload,fillOut',
         'Gnd'              => 'search',
     ),
     // non-cacheable actions
     array(
-        'DocumentForm'     => 'list,show,new,create,edit,update,delete,cancel,ajaxGroup,ajaxFileGroup,ajaxField',
+        'DocumentForm'     => 'list,new,create,cancel',
         'AjaxDocumentForm' => 'group,fileGroup,field,deleteFile,primaryUpload,secondaryUpload,fillOut',
         'Gnd'              => 'search',
     )

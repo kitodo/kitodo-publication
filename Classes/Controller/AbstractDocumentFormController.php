@@ -186,7 +186,7 @@ abstract class AbstractDocumentFormController extends \TYPO3\CMS\Extbase\Mvc\Con
         $requestArguments = $this->request->getArguments();
 
         if ($this->request->hasArgument('documentData')) {
-            $documentData = $this->request->getArgument('documentData');
+            $documentData = FormDataReader::withoutExistingRecords($this->request->getArgument('documentData'));
 
             $formDataReader = $this->objectManager->get(FormDataReader::class);
             $formDataReader->setFormData($documentData);

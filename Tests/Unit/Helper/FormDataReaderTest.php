@@ -45,6 +45,15 @@ namespace EWW\Dpf\Tests\Unit\Helper {
     use PHPUnit\Framework\TestCase;
     use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+    /** PHP accepts real uploads only in a web request, so the test decides what counts as one. */
+    class TestableFormDataReader extends FormDataReader
+    {
+        protected function isUploadedFile($path): bool
+        {
+            return true;
+        }
+    }
+
     class FormDataReaderTest extends TestCase
     {
         private $dir;
@@ -76,9 +85,9 @@ namespace EWW\Dpf\Tests\Unit\Helper {
             $property->setValue($object, $value);
         }
 
-        private function reader(array $formData = []): FormDataReader
+        private function reader(array $formData = [], string $class = TestableFormDataReader::class): FormDataReader
         {
-            $reader = (new \ReflectionClass(FormDataReader::class))->newInstanceWithoutConstructor();
+            $reader = (new \ReflectionClass($class))->newInstanceWithoutConstructor();
             $this->set($reader, 'uploadPath', $this->dir);
             $this->set($reader, 'documentTypeRepository', new class {
                 public function findByUid($uid)
@@ -153,6 +162,40 @@ namespace EWW\Dpf\Tests\Unit\Helper {
             $reader = $this->reader();
             @$this->call($reader, 'getUploadedFile', ['tmp_name' => $this->dir . 'missing', 'name' => 'a.pdf', 'label' => '', 'size' => 9, 'error' => 0], true, new File());
             $this->assertTrue($reader->uploadError());
+        }
+
+        /** @dataProvider pathsFromTheRequest */
+        public function testPathThatIsNoUploadIsNotCopied($path)
+        {
+            // TYPO3 also accepts "tmp_name" as a normal form field, so a visitor can send any path or URL.
+            $reader = $this->reader([], FormDataReader::class);
+            $this->call($reader, 'getUploadedFile', ['tmp_name' => $path, 'name' => 'a.pdf', 'label' => '', 'size' => 9, 'error' => 0], true, new File());
+
+            $this->assertSame([], glob($this->dir . '*'));
+            $this->assertTrue($reader->uploadError());
+        }
+
+        public function pathsFromTheRequest(): array
+        {
+            return ['server file' => [__FILE__], 'wrapper' => ['file://' . __FILE__], 'list' => [[__FILE__]], 'missing' => [null]];
+        }
+
+        public function testNewDocumentCannotReferToExistingRecords()
+        {
+            $this->assertSame(
+                ['type' => '6', 'metadata' => ['a' => 'b'], 'primaryFile' => ['error' => 4]],
+                FormDataReader::withoutExistingRecords([
+                    'type' => '6', 'documentUid' => '5', 'metadata' => ['a' => 'b'], 'primaryFile' => ['error' => 4],
+                    'primFile' => [7 => ['label' => 'x']], 'secFiles' => [8 => ['label' => 'x']], 'deleteFile' => [9],
+                ])
+            );
+        }
+
+        public function testFrontendFormOffersOnlyActionsForNewDocuments()
+        {
+            $config = file_get_contents(__DIR__ . '/../../../ext_localconf.php');
+            preg_match_all("/'DocumentForm'\\s*=>\\s*'([^']*)'/", $config, $matches);
+            $this->assertSame(['list,new,create,cancel', 'list,new,create,cancel'], $matches[1]);
         }
     }
 }
