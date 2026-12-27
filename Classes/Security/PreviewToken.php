@@ -18,8 +18,7 @@ namespace EWW\Dpf\Security;
  * Signed, expiring access to one unpublished or inactive document: "{expiry}-{hmac}".
  *
  * Only the backoffice may generate tokens. Public pages pass on the token they
- * were called with: they show METS from any address, so the document number in
- * it proves nothing.
+ * were called with.
  */
 class PreviewToken
 {

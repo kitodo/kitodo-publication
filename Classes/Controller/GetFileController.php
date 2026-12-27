@@ -58,7 +58,7 @@ use EWW\Dpf\Helper\DataCiteXml;
 use EWW\Dpf\Helper\AccelRedirect;
 use EWW\Dpf\Helper\SlubInfoHelper;
 use EWW\Dpf\Security\PreviewToken;
-use EWW\Dpf\Services\MetsExporter;
+use EWW\Dpf\Services\MetsSource;
 use Exception;
 
 /**
@@ -82,6 +82,9 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
      * @inject
      */
     protected $clientConfigurationManager;
+
+    /** @var MetsSource */
+    private $metsSource;
 
     public function dispatchAction()
     {
@@ -117,6 +120,7 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
             $this->assertActionAllowed($allowedActions, $action);
 
             $fedoraHost = $this->clientConfigurationManager->getFedoraHost();
+            $this->metsSource = new MetsSource((string)$fedoraHost, (array)$this->settings, $this->documentRepository);
             $isRepositoryObject = !is_numeric($qid);
 
             if ($isRepositoryObject && !SlubInfoHelper::isValidPid($qid)) {
@@ -130,16 +134,11 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
                 throw new Exception("Forbidden", 403);
             }
 
-            $this->assertAccessAllowed(
-                $isRepositoryObject,
-                $restrictToActive,
-                $fedoraHost,
-                $qid
-            );
+            $this->assertAccessAllowed($isRepositoryObject, $restrictToActive, $qid);
 
             switch ($action) {
                 case 'mets':
-                    $this->metsAction($fedoraHost, $qid);
+                    $this->metsAction($qid);
                     break;
                 case 'preview':
                     return $this->previewAction($qid);
@@ -188,7 +187,7 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
             $ctx = stream_context_create(['http' => ['timeout' => 90]]);
             $metsXml = file_get_contents($metsUri, false, $ctx);
         } else {
-            $metsXml = $this->buildPreviewDocument($qid);
+            $metsXml = $this->metsSource->preview($qid);
         }
 
         if (!$metsXml) {
@@ -210,7 +209,7 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
         $fedoraBase = rtrim('http://' . $fedoraHost, '/');
         $slubInfoXml = null;
 
-        $redis = $this->createRedisConnection();
+        $redis = $this->metsSource->redis();
 
         if ($isRepositoryObject) {
             $contentUri = $this->buildAttachmentURI($fedoraHost, $qid, $attachmentId);
@@ -350,7 +349,7 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
 
     private function previewAction(string $qid)
     {
-        $metsXml = $this->buildPreviewDocument($qid);
+        $metsXml = $this->metsSource->preview($qid);
         if (!$metsXml) {
             throw new Exception("No such document", 404);
         }
@@ -358,80 +357,15 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
         return $metsXml;
     }
 
-    private function metsAction(string $fedoraHost, string $pid)
+    private function metsAction(string $pid)
     {
-        $contentUri = rtrim('http://' . $fedoraHost, "/")
-            . '/fedora/objects/' . $pid
-            . '/methods/qucosa:SDef/getMETSDissemination?supplement=yes';
+        list($metsXml, $cacheState) = $this->metsSource->mets($pid);
 
         $filename = $this->sanitizeFilename($pid . ".mets.xml");
-        $cacheKey = 'mets:' . $pid;
-
-        $ttl = 86400;
-        if (isset($this->settings['metsCacheTtl'])) {
-            $ttl = (int)$this->settings['metsCacheTtl'];
-        }
-
-        $redisHost = '127.0.0.1';
-        if (isset($this->settings['redisHost']) && $this->settings['redisHost'] !== '') {
-            $redisHost = $this->settings['redisHost'];
-        }
-
-        $redisPort = 6379;
-        if (isset($this->settings['redisPort']) && (int)$this->settings['redisPort'] > 0) {
-            $redisPort = (int)$this->settings['redisPort'];
-        }
-
-        $redisDb = 4;
-        if (isset($this->settings['redisDatabase'])) {
-            $redisDb = (int)$this->settings['redisDatabase'];
-        }
-
-        $redisTimeout = 1.0;
-        if (isset($this->settings['redisConnectTimeout']) && $this->settings['redisConnectTimeout'] !== '') {
-            $redisTimeout = (float)$this->settings['redisConnectTimeout'];
-        }
-
-        try {
-            $redis = new \Redis();
-            if ($redis->connect($redisHost, $redisPort, $redisTimeout)) {
-                $redis->select($redisDb);
-                $cached = $redis->get($cacheKey);
-                if ($cached !== false) {
-                    $this->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"');
-                    $this->setHeader('Content-Type', 'text/xml; charset=UTF-8');
-                    $this->setHeader('Content-Length', (string)strlen($cached));
-                    $this->setHeader('X-Cache', 'HIT');
-                    session_write_close();
-                    ob_end_clean();
-                    echo $cached;
-                    exit;
-                }
-            }
-        } catch (\Throwable $e) {
-            // Redis ext missing, unavailable, or error — continue to live Fedora fetch
-        }
-
-        $ctx = stream_context_create(['http' => ['timeout' => 90]]);
-        $metsXml = file_get_contents($contentUri, false, $ctx);
-        if ($metsXml === false) {
-            throw new Exception("Error while fetching METS content", 500);
-        }
-
-        try {
-            $redis = new \Redis();
-            if ($redis->connect($redisHost, $redisPort, $redisTimeout)) {
-                $redis->select($redisDb);
-                $redis->set($cacheKey, $metsXml, $ttl);
-            }
-        } catch (\Throwable $e) {
-            // Redis ext missing, unavailable, or error — response still served without caching
-        }
-
         $this->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"');
         $this->setHeader('Content-Type', 'text/xml; charset=UTF-8');
         $this->setHeader('Content-Length', (string)strlen($metsXml));
-        $this->setHeader('X-Cache', 'MISS');
+        $this->setHeader('X-Cache', $cacheState);
         session_write_close();
         ob_end_clean();
         echo $metsXml;
@@ -442,10 +376,10 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
      * Check document-level access: object must be active unless the caller holds the bypass key.
      * Attachment-level (datastream downloadable) check is handled in attachmentAction().
      */
-    private function assertAccessAllowed(bool $isRepositoryObject, bool $restrictToActive, string $fedoraHost, string $pid)
+    private function assertAccessAllowed(bool $isRepositoryObject, bool $restrictToActive, string $pid)
     {
         if ($isRepositoryObject && $restrictToActive) {
-            $this->assertActiveFedoraObject($fedoraHost, $pid);
+            $this->metsSource->assertActive($pid);
         }
     }
 
@@ -453,21 +387,6 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
     {
         if (!in_array($action, $allowedActions)) {
             throw new Exception("Forbidden", 403);
-        }
-    }
-
-    private function assertActiveFedoraObject(string $fedoraHost, string $pid)
-    {
-        $objectState = $this->fedoraObjectState($fedoraHost, $pid);
-
-        if ($objectState === null) {
-            throw new Exception("Cannot obtain object state", 500);
-        }
-        if ($objectState === 'I') {
-            throw new Exception("Forbidden", 403);
-        }
-        if ($objectState === 'D') {
-            throw new Exception("Not Found", 404);
         }
     }
 
@@ -633,47 +552,6 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
         return $xml;
     }
 
-    /**
-     * Create and return a Redis connection selected to the configured datastream cache DB.
-     * Returns null if Redis is unavailable or the extension is missing.
-     *
-     * @return \Redis|null
-     */
-    private function createRedisConnection()
-    {
-        $host = '127.0.0.1';
-        if (isset($this->settings['redisHost']) && $this->settings['redisHost'] !== '') {
-            $host = $this->settings['redisHost'];
-        }
-
-        $port = 6379;
-        if (isset($this->settings['redisPort']) && (int)$this->settings['redisPort'] > 0) {
-            $port = (int)$this->settings['redisPort'];
-        }
-
-        $db = 4;
-        if (isset($this->settings['redisDatabase'])) {
-            $db = (int)$this->settings['redisDatabase'];
-        }
-
-        $timeout = 1.0;
-        if (isset($this->settings['redisConnectTimeout']) && $this->settings['redisConnectTimeout'] !== '') {
-            $timeout = (float)$this->settings['redisConnectTimeout'];
-        }
-
-        try {
-            $redis = new \Redis();
-            if ($redis->connect($host, $port, $timeout)) {
-                $redis->select($db);
-                return $redis;
-            }
-        } catch (\Throwable $e) {
-            // Redis ext missing, unavailable, or error
-        }
-
-        return null;
-    }
-
     private function setHeader(string $header, string $value)
     {
         header(trim($header) . ": " . trim($value));
@@ -697,28 +575,6 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
                 header(trim($header) . ": " . trim($value));
             }
         }
-    }
-
-    private function fedoraObjectState($fedoraHost, $pid)
-    {
-        $objectProfileURI = rtrim('http://' . $fedoraHost, "/") . '/fedora/objects/' . $pid . '?format=XML';
-        $ctx = stream_context_create(['http' => ['timeout' => 90]]);
-        // @ suppresses PHP warning on 404/410 — expected for deleted/inactive objects; false handled below
-        $http_response_header = []; // PHP does not set it if there is no answer
-        $objectProfileXML = @file_get_contents($objectProfileURI, false, $ctx);
-        if ($objectProfileXML === false && SlubInfoHelper::isNotFound($http_response_header)) {
-            throw new Exception("No such document", 404);
-        }
-
-        if (false !== $objectProfileXML) {
-            $objectProfileDOM = new \DOMDocument('1.0', 'UTF-8');
-            if (true === \EWW\Dpf\Helper\XPath::loadXml($objectProfileDOM, $objectProfileXML)) {
-                $objectState = $objectProfileDOM->getElementsByTagName('objState')[0];
-                return $objectState->nodeValue;
-            }
-        }
-
-        return null;
     }
 
     private function buildDataCiteRecord($metsXml)
@@ -759,18 +615,6 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
             . '/datastreams/' . $dsid . '/content';
     }
 
-    private function buildPreviewDocument($pid)
-    {
-        $document = $this->documentRepository->findByUid($pid);
-
-        if ($document) {
-            $metsXml = $this->buildMetsXml($document);
-            return $metsXml;
-        } else {
-            return null;
-        }
-    }
-
     private function sanitizeFilename($filename)
     {
         // remove anything which isn't a word, whitespace, number or any of the following caracters -_~,;[]().
@@ -782,26 +626,6 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
         $filename = preg_replace('/\s+/', '_', $filename);
 
         return $filename;
-    }
-
-    private function buildMetsXml($document)
-    {
-        $exporter = new MetsExporter();
-        $fileData = $document->getCurrentFileData();
-        $exporter->setFileData($fileData);
-        $exporter->setMods($document->getXmlData());
-        $exporter->setSlubInfo($document->getSlubInfoData());
-
-        if (empty($document->getObjectIdentifier())) {
-            $exporter->setObjId($document->getUid());
-        } else {
-            $exporter->setObjId($document->getObjectIdentifier());
-        }
-
-        $exporter->buildMets();
-        $metsXml = $exporter->getMetsData();
-
-        return $metsXml;
     }
 
     /**

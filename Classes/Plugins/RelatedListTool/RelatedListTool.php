@@ -26,6 +26,8 @@ namespace EWW\Dpf\Plugins\RelatedListTool;
  */
 class RelatedListTool extends \Kitodo\Dlf\Common\AbstractPlugin
 {
+    use \EWW\Dpf\Plugins\LoadsOwnDocument;
+
     public $scriptRelPath = 'Classes/Plugins/RelatedListTool.php';
 
     /**

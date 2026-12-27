@@ -29,6 +29,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  */
 class DownloadTool extends \Kitodo\Dlf\Common\AbstractPlugin
 {
+    use \EWW\Dpf\Plugins\LoadsOwnDocument;
+
     public $scriptRelPath = 'Classes/Plugins/DownloadTool.php';
 
     /**
@@ -80,7 +82,7 @@ class DownloadTool extends \Kitodo\Dlf\Common\AbstractPlugin
             }
 
             // Files of an unpublished document need the token of the preview link.
-            // Never generate one here: the METS can come from any address.
+            // Never generate one here: this page is public.
             $tokenParameter = '';
             if (is_numeric((string)$this->doc->recordId)) {
                 $tokenParameter = '&tx_dpf[deliverInactive]=' . rawurlencode(PreviewToken::fromUrl($this->piVars['id']));

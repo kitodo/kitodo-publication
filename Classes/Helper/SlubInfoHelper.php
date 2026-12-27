@@ -26,7 +26,7 @@ class SlubInfoHelper
      */
     public static function isValidPid(string $pid): bool
     {
-        return (bool)preg_match('/^[A-Za-z][A-Za-z0-9._-]*:[A-Za-z0-9._-]+$/', $pid);
+        return (bool)preg_match('/^[A-Za-z][A-Za-z0-9._-]*:[A-Za-z0-9._-]+$/D', $pid);
     }
 
     /**

@@ -28,6 +28,8 @@ use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
  */
 class MetaTags extends \Kitodo\Dlf\Common\AbstractPlugin
 {
+    use \EWW\Dpf\Plugins\LoadsOwnDocument;
+
     public $scriptRelPath = 'Classes/Plugins/MetaTags.php';
 
     /**

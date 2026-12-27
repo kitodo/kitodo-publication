@@ -90,6 +90,11 @@ $overrideSetup = 'plugin.tx_dpf_relatedlisttool.userFunc = EWW\Dpf\Plugins\Relat
 $overrideSetup = 'plugin.tx_dpf_coins.userFunc = EWW\Dpf\Plugins\Coins\Coins->main';
 \TYPO3\CMS\Core\Utility\ExtensionManagementUtility::addTypoScript($_EXTKEY, 'setup', $overrideSetup);
 
+// The metadata plugin of the viewer also must not fetch the address in tx_dlf[id], see LoadsOwnDocument.
+$GLOBALS['TYPO3_CONF_VARS']['SYS']['Objects'][\Kitodo\Dlf\Plugin\Metadata::class] = [
+    'className' => \EWW\Dpf\Plugins\Metadata\Metadata::class,
+];
+
 $TYPO3_CONF_VARS['BE']['AJAX']['AjaxDocumentFormController:fieldAction'] = 'EXT:Dpf/Classes/Controller/AjaxDocumentFormController.php:AjaxDocumentFormController->fieldAction';
 
 // TCA's richtextConfiguration must be a preset *name* registered here, not a

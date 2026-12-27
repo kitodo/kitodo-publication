@@ -26,6 +26,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  */
 class Coins extends \Kitodo\Dlf\Common\AbstractPlugin
 {
+    use \EWW\Dpf\Plugins\LoadsOwnDocument;
+
     public $scriptRelPath = 'Classes/Plugins/Coins.php';
 
     /**
