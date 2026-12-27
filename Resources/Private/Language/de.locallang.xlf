@@ -882,6 +882,10 @@ Sächsische Landesbibliothek- Staats- und Universitätsbibliothek Dresden
 			<source>Number of latest publications without search input (empty: off)</source>
 			<target>Anzahl zuletzt veröffentlichter Publikationen ohne Sucheingabe (leer: aus)</target>
 		</trans-unit>
+		<trans-unit id="landingpage.previewNotice" approved="yes">
+			<source>Preview: you are viewing a preview. This view is not public.</source>
+			<target>Vorschau: Sie sehen eine Vorschau. Diese Ansicht ist nicht öffentlich.</target>
+		</trans-unit>
 		</body>
 	</file>
 </xliff>

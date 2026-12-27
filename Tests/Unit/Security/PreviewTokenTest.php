@@ -71,6 +71,24 @@ class PreviewTokenTest extends TestCase
         $this->assertSame('12-ab', PreviewToken::fromUrl($url));
     }
 
+    /** @dataProvider previewAddresses */
+    public function testPreviewIsRecognisedByItsAddress(bool $expected, $url)
+    {
+        $this->assertSame($expected, PreviewToken::isPreviewUrl($url));
+    }
+
+    public function previewAddresses(): array
+    {
+        $base = 'https://example.org/index.php?id=24&tx_dpf[qid]=';
+        return [
+            'preview from the backoffice' => [true, $base . '79011&tx_dpf[action]=preview&tx_dpf[deliverInactive]=12-ab'],
+            'published document' => [false, 'https://example.org/api/qucosa%3A1/mets/'],
+            'repository document from the backoffice' => [false, $base . 'qucosa:1&tx_dpf[action]=mets&tx_dpf[deliverInactive]=key'],
+            'no address' => [false, null],
+            'action is an array' => [false, $base . '1&tx_dpf[action][]=preview'],
+        ];
+    }
+
     /** @dataProvider addressesWithoutToken */
     public function testAddressWithoutTokenGivesEmptyString($url)
     {

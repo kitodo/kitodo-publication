@@ -14,6 +14,7 @@ namespace EWW\Dpf\Plugins\MetaTags;
  * The TYPO3 project - inspiring people to share!
  */
 
+use EWW\Dpf\Security\PreviewToken;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
 
@@ -91,7 +92,21 @@ class MetaTags extends \Kitodo\Dlf\Common\AbstractPlugin
         // SORT_NATURAL orders the embedded number correctly instead.
         ksort($metadata, SORT_NATURAL);
         $this->printMetaTags($metadata);
-        return;
+        return $this->previewNotice();
+    }
+
+    /**
+     * This plugin comes first on the landing page, so the notice is above the title.
+     */
+    protected function previewNotice(): string
+    {
+        if (!PreviewToken::isPreviewUrl($this->piVars['id'])) {
+            return '';
+        }
+        $text = $GLOBALS['TSFE']->sL('LLL:EXT:dpf/Resources/Private/Language/locallang.xlf:landingpage.previewNotice');
+        // Inline, because not every site loads the stylesheet of this extension.
+        $style = 'margin:0 0 1.5em;padding:.75em 1em;border-left:4px solid #b58100;background:#fff3cd;color:#4d3a00';
+        return '<p role="note" style="' . $style . '">' . htmlspecialchars($text) . '</p>';
     }
 
     /**

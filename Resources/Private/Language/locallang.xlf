@@ -647,6 +647,9 @@ Date: ###DATE###
 		<trans-unit id="tt_content.pi_flexform.latestDocuments">
 			<source>Number of latest publications without search input (empty: off)</source>
 		</trans-unit>
+		<trans-unit id="landingpage.previewNotice">
+			<source>Preview: you are viewing a preview. This view is not public.</source>
+		</trans-unit>
 		</body>
 	</file>
 </xliff>

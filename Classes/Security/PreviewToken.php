@@ -51,15 +51,31 @@ class PreviewToken
      */
     public static function fromUrl($url): string
     {
-        if (!is_string($url)) {
-            return '';
-        }
-        parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
-        $token = $query['tx_dpf']['deliverInactive'] ?? '';
+        $token = self::parameters($url)['deliverInactive'] ?? '';
         if (!is_string($token)) {
             return '';
         }
         return $token;
+    }
+
+    /**
+     * Check if the address is a preview from the backoffice. Only for display, it proves no access.
+     *
+     * @param mixed $url Unchecked value from the request
+     */
+    public static function isPreviewUrl($url): bool
+    {
+        return (self::parameters($url)['action'] ?? '') === 'preview';
+    }
+
+    /** @return array The tx_dpf parameters of the address */
+    private static function parameters($url): array
+    {
+        if (!is_string($url)) {
+            return [];
+        }
+        parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
+        return (array)($query['tx_dpf'] ?? []);
     }
 
     /** The TYPO3 encryption key never leaves the server, unlike deliverInactiveSecretKey. */

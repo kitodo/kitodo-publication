@@ -537,7 +537,7 @@ parameters:
 		-
 			message: '#^Method EWW\\Dpf\\Plugins\\MetaTags\\MetaTags\:\:main\(\) should return string but empty return statement found\.$#'
 			identifier: return.empty
-			count: 2
+			count: 1
 			path: Classes/Plugins/MetaTags/MetaTags.php
 
 		-
