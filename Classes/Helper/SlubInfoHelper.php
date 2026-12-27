@@ -39,21 +39,6 @@ class SlubInfoHelper
     }
 
     /**
-     * Check the key that gives access to inactive documents.
-     * Without a configured key, nobody gets access.
-     *
-     * @param mixed $configuredKey
-     * @param mixed $givenKey Unchecked value from the request
-     */
-    public static function isInactiveKeyValid($configuredKey, $givenKey): bool
-    {
-        if (!is_string($configuredKey) || !is_string($givenKey) || trim($configuredKey) === '') {
-            return false;
-        }
-        return hash_equals($configuredKey, $givenKey);
-    }
-
-    /**
      * Check if the final answer says that the document does not exist.
      * All other failures, also a missing answer, are server problems.
      *

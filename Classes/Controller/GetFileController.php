@@ -89,16 +89,15 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
             ["action", "attachment", "deliverInactive", "qid"],
             GeneralUtility::_GP('tx_dpf')
         );
-        $settings = $this->collectEntries(["allowedActions", "deliverInactiveSecretKey"], $this->settings);
+        $settings = $this->collectEntries(["allowedActions"], $this->settings);
 
         $params = array_merge($queryParams, $settings);
 
         $action = $params['action'];
         $attachmentId = $params['attachment'];
         $qid = $params['qid'];
-        $deliverInactiveKey = $params['deliverInactive'];
-        $deliverInactiveKeySecretKey = $params['deliverInactiveSecretKey'];
-        $restrictToActive = !SlubInfoHelper::isInactiveKeyValid($deliverInactiveKeySecretKey, $deliverInactiveKey);
+        // The token opens inactive and unpublished documents, see PreviewToken.
+        $restrictToActive = !PreviewToken::validate($params['deliverInactive'], (string)$qid);
 
         $allowedActions = $params['allowedActions'];
 
@@ -127,7 +126,7 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
                 throw new Exception("Invalid attachment identifier", 400);
             }
 
-            if (!$isRepositoryObject && !PreviewToken::validate($deliverInactiveKey, $qid)) {
+            if (!$isRepositoryObject && $restrictToActive) {
                 throw new Exception("Forbidden", 403);
             }
 

@@ -925,8 +925,8 @@ parameters:
 			path: Classes/ViewHelpers/CalcIndexViewHelper.php
 
 		-
-			message: '#^Property EWW\\Dpf\\ViewHelpers\\FileUrlViewHelper\:\:\$secretKey \(string\) in isset\(\) is not nullable\.$#'
-			identifier: isset.property
+			message: '#^Strict comparison using \=\=\= between ''BE'' and ''BE'' will always evaluate to true\.$#'
+			identifier: identical.alwaysTrue
 			count: 1
 			path: Classes/ViewHelpers/FileUrlViewHelper.php
 
@@ -1011,12 +1011,6 @@ parameters:
 		-
 			message: '#^PHPDoc tag @param references unknown parameter\: \$viewPage$#'
 			identifier: parameter.notFound
-			count: 1
-			path: Classes/ViewHelpers/Link/PreviewViewHelper.php
-
-		-
-			message: '#^Property EWW\\Dpf\\ViewHelpers\\Link\\PreviewViewHelper\:\:\$secretKey \(string\) in isset\(\) is not nullable\.$#'
-			identifier: isset.property
 			count: 1
 			path: Classes/ViewHelpers/Link/PreviewViewHelper.php
 

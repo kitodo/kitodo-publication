@@ -17,7 +17,7 @@ namespace EWW\Dpf\Tests\Unit\Controller {
     use EWW\Dpf\Security\PreviewToken;
     use PHPUnit\Framework\TestCase;
 
-    /** Documents addressed by number are not published. Nobody may read them without a signed link. */
+    /** Unpublished and inactive documents need a signed link. */
     class GetFileNumericAccessTest extends TestCase
     {
         private $get;
@@ -37,9 +37,9 @@ namespace EWW\Dpf\Tests\Unit\Controller {
         }
 
         /** @return int Status of the answer. 404 means: allowed, but the empty test repository has no such document. */
-        private function status(string $action, $token): int
+        private function status(string $action, $token, string $qid = '79011'): int
         {
-            $_GET = ['tx_dpf' => ['qid' => '79011', 'action' => $action, 'attachment' => 'ATT-0', 'deliverInactive' => $token]];
+            $_GET = ['tx_dpf' => ['qid' => $qid, 'action' => $action, 'attachment' => 'ATT-0', 'deliverInactive' => $token]];
 
             $controller = new GetFileController();
             $response = new class {
@@ -52,7 +52,7 @@ namespace EWW\Dpf\Tests\Unit\Controller {
             };
             $this->set($controller, 'response', $response);
             $this->set($controller, 'settings', [
-                'allowedActions' => ['mets', 'preview', 'dataCite', 'attachment', 'zip'],
+                'allowedActions' => ['mets', 'preview', 'dataCite', 'attachment', 'zip', 'unknown'],
                 'deliverInactiveSecretKey' => 'site-key',
             ]);
             $this->set($controller, 'clientConfigurationManager', new class {
@@ -101,6 +101,32 @@ namespace EWW\Dpf\Tests\Unit\Controller {
         public function testAccessWithToken(string $action)
         {
             $this->assertSame(404, $this->status($action, PreviewToken::generate('79011')));
+        }
+
+        /**
+         * The state check of a repository document fails here with 500, because there is no Fedora.
+         * With a valid token there is no state check, so the unknown action is reported with 400.
+         *
+         * @dataProvider repositoryTokens
+         */
+        public function testOnlyATokenOpensInactiveRepositoryDocuments(int $expected, $token)
+        {
+            if ($token === 'own') {
+                $token = PreviewToken::generate('qucosa:1');
+            } elseif ($token === 'other') {
+                $token = PreviewToken::generate('qucosa:2');
+            }
+            $this->assertSame($expected, $this->status('unknown', $token, 'qucosa:1'));
+        }
+
+        public function repositoryTokens(): array
+        {
+            return [
+                'token of this document' => [400, 'own'],
+                'token of another document' => [500, 'other'],
+                'old site key' => [500, 'site-key'],
+                'nothing' => [500, null],
+            ];
         }
 
         public function actions(): array

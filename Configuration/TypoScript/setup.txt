@@ -100,10 +100,6 @@ plugin.tx_dpf.settings.allowedActions {
 	5 = zip
 }
 
-# Secret key for delivering inactive documents via API. Set your own random key in the site template.
-# Inactive documents and previews of them stay blocked while it is empty.
-plugin.tx_dpf.settings.deliverInactiveSecretKey =
-
 plugin.tx_dpf._CSS_DEFAULT_STYLE (
 	textarea.f3-form-error {
 		background-color:#FF9F9F;

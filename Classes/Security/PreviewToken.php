@@ -15,7 +15,7 @@ namespace EWW\Dpf\Security;
  */
 
 /**
- * Signed, expiring access to one unpublished document: "{expiry}-{hmac}".
+ * Signed, expiring access to one unpublished or inactive document: "{expiry}-{hmac}".
  *
  * Only the backoffice may generate tokens. Public pages pass on the token they
  * were called with: they show METS from any address, so the document number in
@@ -78,7 +78,6 @@ class PreviewToken
         return (array)($query['tx_dpf'] ?? []);
     }
 
-    /** The TYPO3 encryption key never leaves the server, unlike deliverInactiveSecretKey. */
     private static function sign(string $qid, string $expiry): string
     {
         $key = (string)($GLOBALS['TYPO3_CONF_VARS']['SYS']['encryptionKey'] ?? '');

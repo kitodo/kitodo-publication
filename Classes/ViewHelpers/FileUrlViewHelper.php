@@ -14,31 +14,10 @@ namespace EWW\Dpf\ViewHelpers;
  * The TYPO3 project - inspiring people to share!
  */
 
-use TYPO3\CMS\Core\Utility\GeneralUtility;
-use TYPO3\CMS\Extbase\Configuration\ConfigurationManagerInterface;
+use EWW\Dpf\Security\PreviewToken;
 
 class FileUrlViewHelper extends \TYPO3\CMS\Fluid\Core\ViewHelper\AbstractViewHelper
 {
-    /**
-     * Secret API key for delivering inactive documents.
-     * @var string
-     */
-    private $secretKey;
-
-    /**
-     * Initialize secret key from plugin TYPOScript configuration.
-     */
-    public function initialize() {
-        parent::initialize();
-
-        $configurationManager = GeneralUtility::makeInstance('TYPO3\\CMS\\Extbase\\Configuration\\ConfigurationManager');
-        $settings = $configurationManager->getConfiguration(ConfigurationManagerInterface::CONFIGURATION_TYPE_FULL_TYPOSCRIPT);
-
-        if (isset($settings['plugin.']['tx_dpf.']['settings.']['deliverInactiveSecretKey'])) {
-            $this->secretKey = $settings['plugin.']['tx_dpf.']['settings.']['deliverInactiveSecretKey'];
-        }
-    }
-
     /**
      *
      * @param string $uri
@@ -46,14 +25,7 @@ class FileUrlViewHelper extends \TYPO3\CMS\Fluid\Core\ViewHelper\AbstractViewHel
      */
     public function render($uri)
     {
-        $fileUri = $this->buildFileUri($uri);
-
-        // pass configured API secret key parameter to enable dissemination for inactive documents
-        if (isset($this->secretKey)) {
-            $fileUri .= '?tx_dpf[deliverInactive]=' . $this->secretKey;
-        }
-
-        return $fileUri;
+        return $this->buildFileUri($uri);
     }
 
     /**
@@ -70,7 +42,12 @@ class FileUrlViewHelper extends \TYPO3\CMS\Fluid\Core\ViewHelper\AbstractViewHel
         if (!empty($treffer)) {
             $qid = $treffer[1];
             $fid = $treffer[2];
-            return $uploadFileUrl->getBaseUrl() . '/api/' . urlencode($qid) . '/attachment/' . $fid;
+            $fileUri = $uploadFileUrl->getBaseUrl() . '/api/' . urlencode($qid) . '/attachment/' . $fid;
+            // The public submission form uses this view helper, too. Visitors get no token.
+            if (TYPO3_MODE === 'BE') {
+                $fileUri .= '?tx_dpf[deliverInactive]=' . PreviewToken::generate($qid);
+            }
+            return $fileUri;
         }
 
         return $uri;

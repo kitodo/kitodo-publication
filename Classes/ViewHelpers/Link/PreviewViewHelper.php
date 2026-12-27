@@ -19,16 +19,9 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\MathUtility;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Fluid\ViewHelpers\Be\AbstractBackendViewHelper;
-use TYPO3\CMS\Extbase\Configuration\ConfigurationManagerInterface;
 
 class PreviewViewHelper extends AbstractBackendViewHelper
 {
-
-    /**
-     * @var \TYPO3\CMS\Extbase\Configuration\ConfigurationManagerInterface
-     * @inject
-     */
-    protected $configurationManager;
 
     /**
      * documentRepository
@@ -39,32 +32,12 @@ class PreviewViewHelper extends AbstractBackendViewHelper
     protected $documentRepository;
 
     /**
-     * Secret API key for delivering inactive documents.
-     * @var string
-     */
-    private $secretKey;
-
-
-    /**
      * escapeOutput, activates / deactivates HTML escaping.
      *
      * @var bool
      */
     protected $escapeOutput = false;
 
-
-    /**
-     * Initialize secret key from plugin TYPOScript configuration.
-     */
-    public function initialize() {
-        parent::initialize();
-
-        $settings = $this->configurationManager->getConfiguration(ConfigurationManagerInterface::CONFIGURATION_TYPE_FULL_TYPOSCRIPT);
-
-        if (isset($settings['plugin.']['tx_dpf.']['settings.']['deliverInactiveSecretKey'])) {
-            $this->secretKey = $settings['plugin.']['tx_dpf.']['settings.']['deliverInactiveSecretKey'];
-        }
-    }
 
     /**
      * Returns the View Icon with link
@@ -155,10 +128,7 @@ class PreviewViewHelper extends AbstractBackendViewHelper
 
             $row['uid'] = $arguments['documentObjectIdentifier'];
 
-            // pass configured API secret key parameter to enable dissemination of inactive documents
-            if (isset($this->secretKey)) {
-                $row['deliverInactive'] = $this->secretKey;
-            }
+            $row['deliverInactive'] = PreviewToken::generate((string)$row['uid']);
 
         }
 
