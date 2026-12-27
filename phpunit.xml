@@ -6,6 +6,7 @@
     <testsuites>
         <testsuite name="Unit">
             <file>Tests/Unit/Services/FilenameGeneratorTest.php</file>
+            <file>Tests/Unit/Configuration/ApiAccessConditionTest.php</file>
             <file>Tests/Unit/Controller/GetFileControllerTest.php</file>
             <file>Tests/Unit/Helper/AccelRedirectTest.php</file>
             <file>Tests/Unit/Helper/ModsTest.php</file>
