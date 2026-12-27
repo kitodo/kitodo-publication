@@ -56,8 +56,9 @@ class LandingPageDocument
             $metsXml = $source->forAddress($address);
         } catch (\Exception $e) {
             if ($e->getCode() >= 500) {
+                // The parameters can contain a preview token
                 GeneralUtility::makeInstance(LogManager::class)->getLogger(__CLASS__)
-                    ->error($e->getMessage(), ['address' => $address]);
+                    ->error($e->getMessage(), ['address' => preg_replace('~[?#].*~s', '', $address)]);
             }
             return null;
         }
