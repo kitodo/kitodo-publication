@@ -14,6 +14,7 @@ namespace EWW\Dpf\ViewHelpers\Link;
  * The TYPO3 project - inspiring people to share!
  */
 
+use EWW\Dpf\Security\PreviewToken;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\MathUtility;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
@@ -53,6 +54,10 @@ class DataCiteViewHelper extends AbstractBackendViewHelper
         }
 
         $dataCite = $viewDomainCache[$pageUid] . '/index.php?id='.$apiPid.'&tx_dpf[qid]=' . $row['uid'] . '&tx_dpf[action]=' . $row['action'];
+
+        if (isset($row['deliverInactive'])) {
+            $dataCite .= '&tx_dpf[deliverInactive]=' . $row['deliverInactive'];
+        }
 
         $title = \TYPO3\CMS\Extbase\Utility\LocalizationUtility::translate('manager.tooltip.datacite', 'dpf', $arguments = null);
         $icon  = '<a href="' . $dataCite . '" data-toggle="tooltip" class="' . $class . '" title="' . $title . '">' . $insideText . '</a>';
@@ -94,6 +99,8 @@ class DataCiteViewHelper extends AbstractBackendViewHelper
                 $row['title'] = $document->getTitle();
 
                 $row['action'] = 'dataCite';
+
+                $row['deliverInactive'] = PreviewToken::generate((string)$row['uid']);
 
             } else {
 

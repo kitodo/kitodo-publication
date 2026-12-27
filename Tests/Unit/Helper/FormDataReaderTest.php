@@ -10,6 +10,11 @@ namespace TYPO3\CMS\Core\Utility {
                 return $_GET[$name] ?? null;
             }
 
+            public static function _GP($name)
+            {
+                return $_POST[$name] ?? $_GET[$name] ?? null;
+            }
+
             public static function removeXSS($value)
             {
                 return $value;

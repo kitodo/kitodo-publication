@@ -14,6 +14,7 @@ namespace EWW\Dpf\ViewHelpers\Link;
  * The TYPO3 project - inspiring people to share!
  */
 
+use EWW\Dpf\Security\PreviewToken;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\MathUtility;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
@@ -138,6 +139,8 @@ class PreviewViewHelper extends AbstractBackendViewHelper
                 $row['title'] = $document->getTitle();
 
                 $row['action'] = 'preview';
+
+                $row['deliverInactive'] = PreviewToken::generate((string)$row['uid']);
 
             } else {
 

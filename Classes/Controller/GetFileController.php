@@ -29,7 +29,10 @@
  *    http://localhost/api/qucosa:1234/attachment/ATT-0/
  *
  * 3. METS from Kitodo.Publication (this extension)
- *    http://localhost/api/3/preview/
+ *    http://localhost/api/3/preview/?tx_dpf[deliverInactive]=<token>
+ *
+ *    A number is a document in this extension, which may be unpublished. All
+ *    actions for it need a token from the backoffice, see PreviewToken.
  *
  * 4. DataCite from Kitodo.Publication (this extension)
  *    http://localhost/api/3/datacite
@@ -54,6 +57,7 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 use EWW\Dpf\Helper\DataCiteXml;
 use EWW\Dpf\Helper\AccelRedirect;
 use EWW\Dpf\Helper\SlubInfoHelper;
+use EWW\Dpf\Security\PreviewToken;
 use EWW\Dpf\Services\MetsExporter;
 use Exception;
 
@@ -121,6 +125,10 @@ class GetFileController extends \EWW\Dpf\Controller\AbstractController
             }
             if (!empty($attachmentId) && !SlubInfoHelper::isValidDsid($attachmentId)) {
                 throw new Exception("Invalid attachment identifier", 400);
+            }
+
+            if (!$isRepositoryObject && !PreviewToken::validate($deliverInactiveKey, $qid)) {
+                throw new Exception("Forbidden", 403);
             }
 
             $this->assertAccessAllowed(

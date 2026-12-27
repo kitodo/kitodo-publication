@@ -16,6 +16,7 @@ namespace EWW\Dpf\Plugins\DownloadTool;
  */
 
 use EWW\Dpf\Configuration\ClientConfigurationManager;
+use EWW\Dpf\Security\PreviewToken;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
@@ -78,6 +79,13 @@ class DownloadTool extends \Kitodo\Dlf\Common\AbstractPlugin
                 $ereaderUrl .= '/';
             }
 
+            // Files of an unpublished document need the token of the preview link.
+            // Never generate one here: the METS can come from any address.
+            $tokenParameter = '';
+            if (is_numeric((string)$this->doc->recordId)) {
+                $tokenParameter = '&tx_dpf[deliverInactive]=' . rawurlencode(PreviewToken::fromUrl($this->piVars['id']));
+            }
+
             foreach ($attachments as $id => $file) {
                 $conf = null;
 
@@ -91,7 +99,7 @@ class DownloadTool extends \Kitodo\Dlf\Common\AbstractPlugin
                     $conf = array(
             'useCacheHash' => 0,
             'parameter' => $this->conf['apiPid'] . ' - piwik_download',
-            'additionalParams' => '&tx_dpf[qid]=' . $this->doc->recordId . '&tx_dpf[action]=attachment' . '&tx_dpf[attachment]=' . $file['ID'],
+            'additionalParams' => '&tx_dpf[qid]=' . $this->doc->recordId . '&tx_dpf[action]=attachment' . '&tx_dpf[attachment]=' . $file['ID'] . $tokenParameter,
             'forceAbsoluteUrl' => true,
             );
                 }
