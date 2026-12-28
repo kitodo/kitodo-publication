@@ -478,6 +478,45 @@ ul.error-files-backbutton li {
   display: flow-root;
 }
 
+/* closed by default, one quiet line below the search field */
+.tx-dpf .search-help {
+  margin: -14px 0 20px; /* the form above has a wide bottom margin */
+  color: #595959;
+  font-size: 0.85em;
+  line-height: 1.5;
+}
+
+.tx-dpf .search-help summary {
+  display: list-item;
+  width: fit-content;
+  padding: 3px 0;
+  cursor: pointer;
+}
+
+.tx-dpf .search-help summary:hover {
+  text-decoration: underline;
+}
+
+.tx-dpf .search-help dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 20px;
+  margin: 6px 0;
+}
+
+.tx-dpf .search-help dt,
+.tx-dpf .search-help dd {
+  float: none;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  font-weight: normal;
+}
+
+.tx-dpf .search-help dt {
+  color: #333;
+}
+
 /* same line below it as the switch, so both heads of the list look alike */
 .tx-dpf .search-count {
   margin: 0 0 14px;

@@ -500,6 +500,27 @@ Date: ###DATE###
 		<trans-unit id="search.resultList.nothingFound">
 			<source>No results for your search.</source>
 		</trans-unit>
+		<trans-unit id="search.help.title">
+			<source>Search tips</source>
+		</trans-unit>
+		<trans-unit id="search.help.words">
+			<source>all words</source>
+		</trans-unit>
+		<trans-unit id="search.help.phrase">
+			<source>exactly this phrase</source>
+		</trans-unit>
+		<trans-unit id="search.help.or">
+			<source>at least one of the words</source>
+		</trans-unit>
+		<trans-unit id="search.help.not">
+			<source>without this word</source>
+		</trans-unit>
+		<trans-unit id="search.help.brackets">
+			<source>combined with brackets</source>
+		</trans-unit>
+		<trans-unit id="search.help.capitals">
+			<source>Write AND, OR and NOT in capital letters.</source>
+		</trans-unit>
 		<trans-unit id="search.scope.metadata">
 			<source>Title and description</source>
 		</trans-unit>

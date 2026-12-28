@@ -40,6 +40,25 @@
                 </f:form.button>
          </f:form>
 
+        <f:if condition="{settings.pdfTextSearch}">
+            <details class="search-help">
+                <summary><f:translate key="search.help.title"/></summary>
+                <dl>
+                    <dt>karl may</dt>
+                    <dd><f:translate key="search.help.words"/></dd>
+                    <dt>"karl may"</dt>
+                    <dd><f:translate key="search.help.phrase"/></dd>
+                    <dt>elbe OR mulde</dt>
+                    <dd><f:translate key="search.help.or"/></dd>
+                    <dt>elbe NOT dresden</dt>
+                    <dd><f:translate key="search.help.not"/></dd>
+                    <dt>(elbe OR mulde) AND hochwasser</dt>
+                    <dd><f:translate key="search.help.brackets"/></dd>
+                </dl>
+                <p><f:translate key="search.help.capitals"/></p>
+            </details>
+        </f:if>
+
     </div>
     <f:if condition="{latest}">
         <f:render partial="SearchFE/Latest" arguments="{latest: latest, settings: settings}"/>

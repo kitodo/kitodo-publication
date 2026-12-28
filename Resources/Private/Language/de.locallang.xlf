@@ -686,6 +686,34 @@ Sächsische Landesbibliothek- Staats- und Universitätsbibliothek Dresden
 			<source>No results for your search.</source>
 			<target>Keine Ergebnisse für Ihre Suche.</target>
 		</trans-unit>
+		<trans-unit id="search.help.title" approved="yes">
+			<source>Search tips</source>
+			<target>Suchtipps</target>
+		</trans-unit>
+		<trans-unit id="search.help.words" approved="yes">
+			<source>all words</source>
+			<target>alle Wörter</target>
+		</trans-unit>
+		<trans-unit id="search.help.phrase" approved="yes">
+			<source>exactly this phrase</source>
+			<target>genau diese Wortfolge</target>
+		</trans-unit>
+		<trans-unit id="search.help.or" approved="yes">
+			<source>at least one of the words</source>
+			<target>mindestens eines der Wörter</target>
+		</trans-unit>
+		<trans-unit id="search.help.not" approved="yes">
+			<source>without this word</source>
+			<target>ohne dieses Wort</target>
+		</trans-unit>
+		<trans-unit id="search.help.brackets" approved="yes">
+			<source>combined with brackets</source>
+			<target>mit Klammern kombiniert</target>
+		</trans-unit>
+		<trans-unit id="search.help.capitals" approved="yes">
+			<source>Write AND, OR and NOT in capital letters.</source>
+			<target>AND, OR und NOT in Großbuchstaben schreiben.</target>
+		</trans-unit>
 		<trans-unit id="search.scope.metadata" approved="yes">
 			<source>Title and description</source>
 			<target>Titel und Beschreibung</target>
