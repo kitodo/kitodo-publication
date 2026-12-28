@@ -475,7 +475,7 @@ ul.error-files-backbutton li {
 }
 @media only screen and (min-width: 60em) {
   .tx-dpf div.searchExtForm div.container .col-md-6:nth-child(2) {
-    padding: 0px 0px 0px 3px;
+    padding: 0px 0px 0px 8px;
   }
 }
 /* keeps the bottom margin of the list inside the content box of the page */
@@ -520,6 +520,29 @@ ul.error-files-backbutton li {
 
 .tx-dpf .search-help dt {
   color: #333;
+}
+
+/* extended search, the long selectors win over the 3px of the themes */
+.tx-dpf div.searchExtForm {
+  margin: 20px 0;
+}
+
+.tx-dpf div.searchExtForm h5 {
+  margin: 0 0 12px;
+}
+
+.tx-dpf div.searchExtForm form.form-inline .form-group {
+  margin-bottom: 8px;
+}
+
+.tx-dpf div.searchExtForm .form-group .form-control {
+  padding: 0 10px;
+}
+
+/* at the right end of the fields, like in the simple search */
+.tx-dpf div.searchExtForm .btn {
+  display: block;
+  margin: 12px 0 0 auto;
 }
 
 /* as large as the title behind it, but quieter */
