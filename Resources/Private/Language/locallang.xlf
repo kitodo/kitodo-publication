@@ -482,8 +482,14 @@ Date: ###DATE###
 		<trans-unit id="search.resultList.documentFound">
 			<source>document found.</source>
 		</trans-unit>
-		<trans-unit id="search.resultList.documentsFound">
-			<source>documents found.</source>
+		<trans-unit id="search.resultList.document">
+			<source>document</source>
+		</trans-unit>
+		<trans-unit id="search.resultList.documents">
+			<source>documents</source>
+		</trans-unit>
+		<trans-unit id="search.resultList.thousands">
+			<source>,</source>
 		</trans-unit>
 		<trans-unit id="search.resultList.identifier">
 			<source>Identifier</source>

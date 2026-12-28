@@ -1,0 +1,27 @@
+<f:comment>
+    <!--
+    This file is part of the TYPO3 CMS project.
+
+    It is free software; you can redistribute it and/or modify it under
+    the terms of the GNU General Public License, either version 2
+    of the License, or any later version.
+
+    For the full copyright and license information, please read the
+    LICENSE.txt file that was distributed with this source code.
+
+    The TYPO3 project - inspiring people to share!
+    -->
+</f:comment>
+
+<div class="search-count">
+    <f:if condition="{total}">
+        <f:then>
+            <strong><f:format.number decimals="0" thousandsSeparator="{f:translate(key: 'search.resultList.thousands')}">{total}</f:format.number></strong>
+            <f:if condition="{total} == 1">
+                <f:then><f:translate key="search.resultList.document"/></f:then>
+                <f:else><f:translate key="search.resultList.documents"/></f:else>
+            </f:if>
+        </f:then>
+        <f:else><f:translate key="search.resultList.nothingFound"/></f:else>
+    </f:if>
+</div>

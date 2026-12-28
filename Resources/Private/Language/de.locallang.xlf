@@ -662,9 +662,17 @@ Sächsische Landesbibliothek- Staats- und Universitätsbibliothek Dresden
 			<source>document found.</source>
 			<target>Dokument gefunden.</target>
 		</trans-unit>
-		<trans-unit id="search.resultList.documentsFound" approved="yes">
-			<source>documents found.</source>
-			<target>Dokumente gefunden.</target>
+		<trans-unit id="search.resultList.document" approved="yes">
+			<source>document</source>
+			<target>Dokument</target>
+		</trans-unit>
+		<trans-unit id="search.resultList.documents" approved="yes">
+			<source>documents</source>
+			<target>Dokumente</target>
+		</trans-unit>
+		<trans-unit id="search.resultList.thousands" approved="yes">
+			<source>,</source>
+			<target>.</target>
 		</trans-unit>
 		<trans-unit id="search.resultList.identifier" approved="yes">
 			<source>Identifier</source>

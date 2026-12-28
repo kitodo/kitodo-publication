@@ -95,21 +95,7 @@
     </f:if>
     <f:if condition="{query}">
         <div class="search-results">
-            <f:if condition="{resultList.total} > 1">
-                <f:then>
-                    <span>{resultList.total} <f:translate key="search.resultList.documentsFound"/></span>
-                </f:then>
-                <f:else>
-                    <f:if condition="{resultList.total} == 1">
-                        <f:then>
-                            <span>{resultList.total} <f:translate key="search.resultList.documentsFound"/></span>
-                        </f:then>
-                        <f:else>
-                            <span><f:translate key="search.resultList.nothingFound"/></span>
-                        </f:else>
-                    </f:if>
-                </f:else>
-            </f:if>
+            <f:render partial="SearchFE/ResultCount" arguments="{total: resultList.total}"/>
             <dpf:widget.paginate objects="{resultList.hits}"
                 total="{resultList.total}" as="paginatedResults"
                 currentPage="{currentPage}"

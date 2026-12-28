@@ -19,20 +19,20 @@
             <li>
                 <f:if condition="{choice.active}">
                     <f:then>
-                        <f:link.action action="search" arguments="{pdfText: 0}"><f:translate key="search.scope.metadata"/> <span>({choice.metadata})</span></f:link.action>
+                        <f:link.action action="search" arguments="{pdfText: 0}"><f:translate key="search.scope.metadata"/> <span>(<f:format.number decimals="0" thousandsSeparator="{f:translate(key: 'search.resultList.thousands')}">{choice.metadata}</f:format.number>)</span></f:link.action>
                     </f:then>
                     <f:else>
-                        <strong aria-current="true"><f:translate key="search.scope.metadata"/> <span>({choice.metadata})</span></strong>
+                        <strong aria-current="true"><f:translate key="search.scope.metadata"/> <span>(<f:format.number decimals="0" thousandsSeparator="{f:translate(key: 'search.resultList.thousands')}">{choice.metadata}</f:format.number>)</span></strong>
                     </f:else>
                 </f:if>
             </li>
             <li>
                 <f:if condition="{choice.active}">
                     <f:then>
-                        <strong aria-current="true"><f:translate key="search.scope.pdfText"/> <span>({choice.all})</span></strong>
+                        <strong aria-current="true"><f:translate key="search.scope.pdfText"/> <span>(<f:format.number decimals="0" thousandsSeparator="{f:translate(key: 'search.resultList.thousands')}">{choice.all}</f:format.number>)</span></strong>
                     </f:then>
                     <f:else>
-                        <f:link.action action="search" arguments="{pdfText: 1}"><f:translate key="search.scope.pdfText"/> <span>({choice.all})</span></f:link.action>
+                        <f:link.action action="search" arguments="{pdfText: 1}"><f:translate key="search.scope.pdfText"/> <span>(<f:format.number decimals="0" thousandsSeparator="{f:translate(key: 'search.resultList.thousands')}">{choice.all}</f:format.number>)</span></f:link.action>
                     </f:else>
                 </f:if>
             </li>
@@ -42,7 +42,7 @@
         <div class="search-only-pdf-text">
             <p><f:translate key="search.scope.nothingInMetadata"/> <strong>{query.fulltext}</strong></p>
             <f:link.action action="search" arguments="{pdfText: 1}" class="btn btn-default">
-                <f:translate key="search.scope.showPdfText"/> ({choice.all})
+                <f:translate key="search.scope.showPdfText"/> (<f:format.number decimals="0" thousandsSeparator="{f:translate(key: 'search.resultList.thousands')}">{choice.all}</f:format.number>)
             </f:link.action>
         </div>
     </f:else>

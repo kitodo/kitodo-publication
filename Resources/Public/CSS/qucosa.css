@@ -398,6 +398,12 @@ dd.date {
     float: right;
 }
 
+/* this field has no label on its left side */
+.tx-dpf .fe-form-group .form-control {
+    padding: 0 10px;
+    border-radius: 4px;
+}
+
 .f3-widget-paginator {
     display: inline-block;
     width: 100%;
@@ -407,6 +413,19 @@ dd.date {
     float: left;
 }
 
+.tx-dpf .f3-widget-paginator {
+    line-height: 32px;
+}
+.tx-dpf .f3-widget-paginator li {
+    margin-right: 4px;
+}
+.tx-dpf .f3-widget-paginator li.next {
+    margin-right: 0;
+}
+.tx-dpf .f3-widget-paginator .btn {
+    min-width: 32px;
+    min-height: 32px;
+}
 .f3-widget-paginator li.next {
     float: right;
 }
@@ -457,6 +476,13 @@ ul.error-files-backbutton li {
 /* keeps the bottom margin of the list inside the content box of the page */
 .tx-dpf .latest-publications {
   display: flow-root;
+}
+
+/* same line below it as the switch, so both heads of the list look alike */
+.tx-dpf .search-count {
+  margin: 0 0 14px;
+  padding: 0 0 9px;
+  border-bottom: 1px solid #ccc;
 }
 
 /* switch between the normal results and the results with PDF text */
