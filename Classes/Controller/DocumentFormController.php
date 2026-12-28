@@ -84,6 +84,25 @@ class DocumentFormController extends AbstractDocumentFormController
     }
 
     /**
+     * Checks the stored document. DocumentMapper::getDocument() must not run before
+     * this check, because it already queues changes of the files.
+     */
+    private function mayEdit(DocumentForm $documentForm): bool
+    {
+        $document = $this->documentRepository->findByUid($documentForm->getDocumentUid());
+
+        return $document !== null
+            && $this->authorizationChecker->isGranted(DocumentVoter::EDIT_ANONYMOUSLY, $document);
+    }
+
+    protected function denyEdit()
+    {
+        $message = LocalizationUtility::translate('manager.workspace.accessDenied', 'dpf');
+        $this->addFlashMessage($message, '', AbstractMessage::ERROR);
+        $this->redirectToList();
+    }
+
+    /**
      * action edit
      *
      * @param \EWW\Dpf\Domain\Model\DocumentForm $documentForm
@@ -92,18 +111,8 @@ class DocumentFormController extends AbstractDocumentFormController
      */
     public function editAction(DocumentForm $documentForm)
     {
-        $document = $this->documentMapper->getDocument($documentForm);
-
-        if (!$this->authorizationChecker->isGranted(DocumentVoter::EDIT_ANONYMOUSLY, $document)) {
-
-            $message = LocalizationUtility::translate(
-                'LLL:EXT:dpf/Resources/Private/Language/locallang.xlf:document_edit.accessDenied',
-                'dpf',
-                array($document->getTitle())
-            );
-
-            $this->addFlashMessage($message, '', AbstractMessage::ERROR);
-            $this->redirectToList();
+        if (!$this->mayEdit($documentForm)) {
+            $this->denyEdit();
             return;
         }
 
@@ -118,22 +127,15 @@ class DocumentFormController extends AbstractDocumentFormController
      */
     public function updateAction(DocumentForm $documentForm)
     {
+        if (!$this->mayEdit($documentForm)) {
+            $this->denyEdit();
+            return;
+        }
+
         $documentMapper = $this->objectManager->get(DocumentMapper::class);
 
         /* @var \EWW\Dpf\Domain\Model\Document $updateDocument */
         $updateDocument = $documentMapper->getDocument($documentForm);
-
-        if (!$this->authorizationChecker->isGranted(DocumentVoter::EDIT_ANONYMOUSLY, $updateDocument)) {
-            $message = LocalizationUtility::translate(
-                'LLL:EXT:dpf/Resources/Private/Language/locallang.xlf:document_edit.accessDenied',
-                'dpf',
-                array($updateDocument->getTitle())
-            );
-
-            $this->addFlashMessage($message, '', AbstractMessage::ERROR);
-            $this->redirectToList();
-            return;
-        }
 
         // xml data fields are limited
         if (strlen($updateDocument->getXmlData()) >= Document::XML_DATA_SIZE_LIMIT) {

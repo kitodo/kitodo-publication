@@ -43,4 +43,21 @@ class RemoteUrlTest extends TestCase
     {
         $this->assertNull(RemoteUrl::probe('http://127.0.0.1/'));
     }
+
+    /** @dataProvider contentTypes */
+    public function testOnlyAPlainMediaTypeIsTakenFromTheRemoteServer(string $header, string $expected): void
+    {
+        $this->assertSame($expected, RemoteUrl::mediaType($header));
+    }
+
+    public function contentTypes(): array
+    {
+        return [
+            'plain' => ['application/pdf', 'application/pdf'],
+            'with charset' => ['text/html; charset=utf-8', 'text/html'],
+            'long type' => ['application/vnd.oasis.opendocument.text', 'application/vnd.oasis.opendocument.text'],
+            'second link in the Fedora header' => ['a/b", <file:///etc/passwd>; rel="x', 'application/octet-stream'],
+            'missing' => ['', 'application/octet-stream'],
+        ];
+    }
 }

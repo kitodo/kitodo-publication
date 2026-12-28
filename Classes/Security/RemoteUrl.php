@@ -58,7 +58,7 @@ class RemoteUrl
             ]);
             curl_exec($ch);
             $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            $contentType = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+            $contentType = self::mediaType((string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE));
             $redirect = (string)curl_getinfo($ch, CURLINFO_REDIRECT_URL);
             curl_close($ch);
 
@@ -68,7 +68,20 @@ class RemoteUrl
             $url = $redirect;
         }
 
-        return ['status' => 0, 'contentType' => ''];
+        // Too many redirects, the last target is not checked
+        return null;
+    }
+
+    /**
+     * The remote server chooses this text and it becomes part of a header for Fedora.
+     */
+    public static function mediaType(string $header): string
+    {
+        $type = trim(explode(';', $header)[0]);
+        if (preg_match('/^[\w.+-]+\/[\w.+-]+$/D', $type)) {
+            return $type;
+        }
+        return 'application/octet-stream';
     }
 
     /**
