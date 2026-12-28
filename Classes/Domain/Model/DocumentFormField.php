@@ -133,6 +133,22 @@ class DocumentFormField extends AbstractFormElement
         $this->value = $value;
     }
 
+    /**
+     * Set a stored or submitted value. An empty checkbox is a decision there,
+     * the default would tick it again and make a blocked file public.
+     *
+     * @param $value   mixed Stored or submitted value
+     * @param $default mixed Default value, used for empty fields other than checkboxes
+     */
+    public function setExistingValue($value, $default = '')
+    {
+        $this->setValue($value, $default);
+
+        if (empty($value) && $this->inputField == MetadataObject::checkbox) {
+            $this->value = '';
+        }
+    }
+
     public function getInputField()
     {
         return $this->inputField;

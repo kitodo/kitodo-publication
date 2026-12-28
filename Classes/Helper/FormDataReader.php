@@ -421,7 +421,7 @@ class FormDataReader
                             $documentFormField->setGndFieldUid($metadataObject->getGndFieldUid());
                             $documentFormField->setMaxInputLength($metadataObject->getMaxInputLength());
                             $documentFormField->setHelpText($metadataObject->getHelpText());
-                            $documentFormField->setValue($object, $metadataObject->getDefaultValue());
+                            $documentFormField->setExistingValue($object, $metadataObject->getDefaultValue());
                             $depositLicense = $this->depositLicenseRepository->findByUid($metadataObject->getDepositLicense());
                             $documentFormField->setDepositLicense($depositLicense);
 

@@ -323,7 +323,7 @@ class DocumentMapper
                                 $objectData = $xpath->query($objectMapping, $data);
                             }
 
-                            $documentFormField->setValue("", $metadataObject->getDefaultValue());
+                            $documentFormField->setExistingValue("", $metadataObject->getDefaultValue());
 
                             if ($objectData->length > 0) {
 
@@ -343,7 +343,7 @@ class DocumentMapper
                                         }
                                     }
 
-                                    $documentFormFieldItem->setValue($objectValue, $metadataObject->getDefaultValue());
+                                    $documentFormFieldItem->setExistingValue($objectValue, $metadataObject->getDefaultValue());
 
                                     if ($value instanceof \DOMAttr) {
                                         $documentFormFieldItem->setId($groupMetadataItemId . '-' . $metadataObject->getUid(). '-' . 0);
