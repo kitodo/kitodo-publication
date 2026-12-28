@@ -18,6 +18,7 @@ use EWW\Dpf\Domain\Model\DocumentFormField;
 use EWW\Dpf\Domain\Model\File;
 use EWW\Dpf\Domain\Model\FileValidationResults;
 use EWW\Dpf\Domain\Model\MetadataObject;
+use EWW\Dpf\Security\RemoteUrl;
 use TYPO3\CMS\Core\Core\Environment;
 
 class FormDataReader
@@ -119,6 +120,13 @@ class FormDataReader
      */
     protected $uploadBaseUrl;
 
+    /**
+     * Files and addresses that were not accepted
+     *
+     * @var string[]
+     */
+    protected $rejectedFiles = [];
+
     public function __construct()
     {
 
@@ -136,8 +144,30 @@ class FormDataReader
      */
     public function setFormData($formData)
     {
+        if (is_array($formData)) {
+            array_walk_recursive($formData, function (&$value) {
+                if (is_string($value)) {
+                    $value = self::removeInvalidXmlCharacters($value);
+                }
+            });
+        }
+
         $this->formData     = $formData;
         $this->documentType = $this->documentTypeRepository->findByUid($formData['type']);
+    }
+
+    /**
+     * Text copied from Word or a PDF can contain invisible control characters.
+     * XML does not allow them, the document could not be saved.
+     * A space replaces them, because Word uses one of them as a line break.
+     */
+    protected static function removeInvalidXmlCharacters(string $text): string
+    {
+        return preg_replace(
+            '/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]+/u',
+            ' ',
+            mb_scrub($text, 'UTF-8')
+        );
     }
 
     protected function getFields()
@@ -186,7 +216,7 @@ class FormDataReader
      */
     public function uploadErrors()
     {
-        $errorFiles = [];
+        $errorFiles = $this->rejectedFiles;
 
         if (is_array($this->formData) && array_key_exists('metadata', $this->formData)) {
             foreach ($this->formData['metadata'] as $metadata) {
@@ -213,19 +243,16 @@ class FormDataReader
         $fileName = uniqid((string)time(), true);
 
         # get remote mimetype
-        $ch = curl_init($fileUrl);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 5);
-        curl_setopt($ch,CURLOPT_MAXREDIRS,4);
-        curl_setopt($ch,CURLOPT_FOLLOWLOCATION,true);
-        curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-
-        if ($httpCode == 200) {
-            $file->setContentType($contentType);
-        } else {
-            $file->setContentType('application/octet-stream');
+        $file->setContentType('application/octet-stream');
+        // A plain name is a file that is already stored. A path could leave the upload directory.
+        if (!preg_match('/^\w[\w.\-]*$/D', $fileUrl)) {
+            $response = RemoteUrl::probe($fileUrl);
+            if ($response === null) {
+                $this->rejectedFiles[] = $fileUrl;
+                $fileUrl = $fileName;
+            } elseif ($response['status'] === 200) {
+                $file->setContentType($response['contentType']);
+            }
         }
 
         $path_parts = pathinfo($fileUrl);
@@ -261,7 +288,12 @@ class FormDataReader
 
         $fileName = uniqid((string)time(), true);
 
-        \TYPO3\CMS\Core\Utility\GeneralUtility::upload_copy_move($tmpFile['tmp_name'], $this->uploadPath . $fileName);
+        // The path can come from a normal form field. upload_copy_move() would copy any server file or URL.
+        if (is_string($tmpFile['tmp_name']) && is_uploaded_file($tmpFile['tmp_name'])) {
+            \TYPO3\CMS\Core\Utility\GeneralUtility::upload_copy_move($tmpFile['tmp_name'], $this->uploadPath . $fileName);
+        } elseif ($tmpFile['error'] == UPLOAD_ERR_OK) {
+            $this->rejectedFiles[] = $tmpFile['name'];
+        }
 
         $finfo       = finfo_open(FILEINFO_MIME_TYPE);
 

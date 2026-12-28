@@ -207,6 +207,21 @@ class ParserGenerator
     }
 
     /**
+     * Splits a path at its separator "%". Only the last one is the separator,
+     * others belong to an attribute value, for example [@type="50% x"].
+     *
+     * @return string[] path of the group, path of the field
+     */
+    private static function splitXPath(string $xPath): array
+    {
+        $position = strrpos($xPath, '%');
+        if ($position === false) {
+            return [$xPath, ''];
+        }
+        return [substr($xPath, 0, $position), substr($xPath, $position + 1)];
+    }
+
+    /**
      * Customized xPath parser
      * @param string $xPath xpath expression
      * @param string $value form value
@@ -216,7 +231,7 @@ class ParserGenerator
     {
         if (!$attributeOnly) {
             // Explode xPath
-            $newPath = explode('%', $xPath);
+            $newPath = self::splitXPath($xPath);
 
             $explodedXPath = explode('[', $newPath[0]);
             if (count($explodedXPath) > 1) {

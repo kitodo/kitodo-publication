@@ -14,6 +14,7 @@ namespace EWW\Dpf\Controller;
  * The TYPO3 project - inspiring people to share!
  */
 
+use EWW\Dpf\Security\RemoteUrl;
 use EWW\Dpf\Domain\Model\MetadataGroup;
 use EWW\Dpf\Services\Identifier\Urn;
 use EWW\Dpf\Services\ProcessNumber\ProcessNumberGenerator;
@@ -258,15 +259,9 @@ class AjaxDocumentFormController extends \EWW\Dpf\Controller\AbstractController
      */
     public function remoteFileExistsAction(string $fileUrl)
     {
-        $ch = curl_init($fileUrl);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 5);
-        curl_setopt($ch,CURLOPT_MAXREDIRS,4);
-        curl_setopt($ch,CURLOPT_FOLLOWLOCATION,true);
-        curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $response = RemoteUrl::probe($fileUrl);
 
-        if($httpCode == 200){
+        if ($response !== null && $response['status'] === 200) {
             return json_encode(['return' => 'true']);
         } else {
             return json_encode(['return' => 'false']);

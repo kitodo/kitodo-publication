@@ -123,6 +123,18 @@ class DocumentFormController extends AbstractDocumentFormController
         /* @var \EWW\Dpf\Domain\Model\Document $updateDocument */
         $updateDocument = $documentMapper->getDocument($documentForm);
 
+        if (!$this->authorizationChecker->isGranted(DocumentVoter::EDIT_ANONYMOUSLY, $updateDocument)) {
+            $message = LocalizationUtility::translate(
+                'LLL:EXT:dpf/Resources/Private/Language/locallang.xlf:document_edit.accessDenied',
+                'dpf',
+                array($updateDocument->getTitle())
+            );
+
+            $this->addFlashMessage($message, '', AbstractMessage::ERROR);
+            $this->redirectToList();
+            return;
+        }
+
         // xml data fields are limited
         if (strlen($updateDocument->getXmlData()) >= Document::XML_DATA_SIZE_LIMIT) {
             throw new \EWW\Dpf\Exceptions\DocumentMaxSizeErrorException("Maximum document size exceeded.");

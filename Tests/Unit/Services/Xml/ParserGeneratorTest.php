@@ -163,4 +163,22 @@ class ParserGeneratorTest extends UnitTestCase
 
         $instance->buildXmlFromForm($form);
     }
+
+    /** @dataProvider paths */
+    public function testOnlyTheLastPercentSignSeparatesThePath(string $xPath, array $expected): void
+    {
+        $method = new \ReflectionMethod(ParserGenerator::class, 'splitXPath');
+        $method->setAccessible(true);
+
+        $this->assertSame($expected, $method->invoke(null, $xPath));
+    }
+
+    public function paths(): array
+    {
+        return [
+            'separator' => ['/mods:note%/mods:text', ['/mods:note', '/mods:text']],
+            'percent in a value' => ['/mods:note[@type="50% x"]%/mods:text', ['/mods:note[@type="50% x"]', '/mods:text']],
+            'no separator' => ['/mods:note', ['/mods:note', '']],
+        ];
+    }
 }

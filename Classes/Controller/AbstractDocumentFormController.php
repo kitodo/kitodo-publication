@@ -406,6 +406,8 @@ abstract class AbstractDocumentFormController extends AbstractController
 
         if ($this->request->hasArgument('documentData')) {
             $documentData = $this->request->getArgument('documentData');
+            // For new documents only. A number from the request would overwrite an existing document.
+            $documentData['documentUid'] = 0;
 
             $formDataReader = $this->objectManager->get(FormDataReader::class);
             $formDataReader->setFormData($documentData);
