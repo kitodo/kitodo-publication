@@ -71,6 +71,10 @@ class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
     {
         // get session data
         $session = $this->getSessionData('tx_dpf_frontendsearch');
+        // The plain link to the search page starts empty, only links of the search itself keep the last search.
+        if (\TYPO3\CMS\Core\Utility\GeneralUtility::_GET('tx_dpf_frontendsearch') === null) {
+            $session = [];
+        }
         // The parameter can also be a text instead of a list, "??" handles both.
         // get action
         $action = \TYPO3\CMS\Core\Utility\GeneralUtility::_GET('tx_dpf_frontendsearch')['action'] ?? null;

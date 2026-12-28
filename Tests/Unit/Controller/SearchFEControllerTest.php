@@ -193,6 +193,29 @@ namespace EWW\Dpf\Tests\Unit\Controller {
             $this->assertSame(0, SearchFEController::numberOfPages(24422, 0));
         }
 
+        public function testPlainLinkToTheSearchPageStartsEmpty()
+        {
+            $session = ['search' => ['query' => ['fulltext' => 'karl may'], 'currentPage' => 3]];
+            TestSearchFEController::$session = $session;
+            $_GET = [];
+            $_POST = [];
+
+            $controller = new TestSearchFEController();
+            $controller->prepare('1', false);
+            $controller->searchAction();
+
+            $this->assertSame([], $controller->queries);
+            $this->assertSame($session, TestSearchFEController::$session);
+        }
+
+        public function testLinkOfTheSearchKeepsTheLastSearch()
+        {
+            $controller = $this->search([], [], ['query' => ['fulltext' => 'karl may'], 'currentPage' => 3]);
+
+            $this->assertSame(3, $controller->assigned()['currentPage']);
+            $this->assertSame(['fulltext' => 'karl may'], $controller->assigned()['query']);
+        }
+
         public function testNumberHasNoPdfTextSearch()
         {
             $controller = $this->search([], ['fulltext' => '12345'], []);
