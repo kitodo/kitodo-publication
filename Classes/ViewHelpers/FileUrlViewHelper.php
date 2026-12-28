@@ -14,6 +14,7 @@ namespace EWW\Dpf\ViewHelpers;
  * The TYPO3 project - inspiring people to share!
  */
 
+use EWW\Dpf\Security\PreviewToken;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Extbase\Configuration\ConfigurationManagerInterface;
 
@@ -65,9 +66,10 @@ class FileUrlViewHelper extends \TYPO3Fluid\Fluid\Core\ViewHelper\AbstractViewHe
 
         $fileUri = $this->buildFileUri($uri, $processNumber);
 
-        // pass configured API secret key parameter to enable dissemination for inactive documents
+        // Editors may open blocked files and files of inactive documents
         if (isset($this->secretKey)) {
-            $fileUri .= '?tx_dpf_getfile[deliverInactive]=' . $this->secretKey;
+            $fileUri .= '?tx_dpf_getfile[deliverInactive]='
+                . rawurlencode(PreviewToken::generate((string)$processNumber, $this->secretKey));
         }
 
         return $fileUri;

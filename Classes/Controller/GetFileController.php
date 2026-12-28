@@ -450,6 +450,44 @@ class GetFileController extends ActionController
     }
 
     /**
+     * Refuse files that are not public, unless the caller has a valid preview token.
+     *
+     * @param string $metsXml METS of the requested document
+     * @param string $qid Document identifier the token must be bound to
+     * @param string $attachment Attachment ID
+     * @param string $givenToken HMAC preview token from the request
+     * @throws ForbiddenException If the caller may not download the file
+     */
+    private function assertMayDownload(string $metsXml, string $qid, string $attachment, string $givenToken): void
+    {
+        if (!self::isPublicAttachment($metsXml, $attachment) && !$this->isValidToken($givenToken, $qid)) {
+            throw new ForbiddenException(sprintf("Access to requested attachment %s/%s is not permitted", $qid, $attachment), 403);
+        }
+    }
+
+    /**
+     * Whether the METS lists the file as public. The landing page links the same
+     * group. Blocked files are in the group ORIGINAL, deleted ones in DELETED.
+     *
+     * @param string $metsXml METS of the requested document
+     * @param string $attachment Attachment ID
+     * @return bool True if everybody may download the file
+     */
+    private static function isPublicAttachment(string $metsXml, string $attachment): bool
+    {
+        $previous = libxml_use_internal_errors(true);
+        $mets = simplexml_load_string($metsXml);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        if ($mets === false) {
+            return false;
+        }
+        $mets->registerXPathNamespace('mets', 'http://www.loc.gov/METS/');
+        $ids = $mets->xpath('/mets:mets/mets:fileSec/mets:fileGrp[@USE="DOWNLOAD"]/mets:file/@ID');
+        return is_array($ids) && in_array($attachment, array_map('strval', $ids), true);
+    }
+
+    /**
      * Fetch the METS of a remote document from the METS dissemination service.
      *
      * @param string $objectIdentifier Fedora object identifier
@@ -654,7 +692,9 @@ class GetFileController extends ActionController
             if (!$this->canProceedWithStateForFileDelivery($state, $qid, $deliverInactive)) {
                 throw new ForbiddenException(sprintf("Access to requested document %s is not permitted", $qid), 403);
             }
-            $this->assertMayView($this->fetchMetsXml($objectIdentifier), $qid, $deliverInactive);
+            $metsXml = $this->fetchMetsXml($objectIdentifier);
+            $this->assertMayView($metsXml, $qid, $deliverInactive);
+            $this->assertMayDownload($metsXml, $qid, $attachment, $deliverInactive);
             $resourceUri = $this->resourcePathFor($objectIdentifier, $attachment);
             $client = $this->getAuthenticatedFedoraClient();
             try {

@@ -148,6 +148,45 @@ class GetFileControllerTest extends TestCase
     }
 
     /**
+     * Only files in the DOWNLOAD group of the METS are public. Blocked files are
+     * in ORIGINAL, deleted ones in DELETED. FOXML and METS are not listed.
+     *
+     * @dataProvider publicAttachmentProvider
+     */
+    public function testOnlyFilesOfTheDownloadGroupArePublic(string $attachment, bool $expected): void
+    {
+        $mets = '<mets:mets xmlns:mets="http://www.loc.gov/METS/"><mets:fileSec>'
+            . '<mets:fileGrp USE="ORIGINAL"><mets:file ID="ATT-0"/></mets:fileGrp>'
+            . '<mets:fileGrp USE="DOWNLOAD"><mets:file ID="ATT-1"/><mets:file ID="ATT-10"/></mets:fileGrp>'
+            . '<mets:fileGrp USE="DELETED"><mets:file ID="ATT-2"/></mets:fileGrp>'
+            . '</mets:fileSec></mets:mets>';
+        $method = new ReflectionMethod(GetFileController::class, 'isPublicAttachment');
+        $method->setAccessible(true);
+
+        $this->assertSame($expected, $method->invoke(null, $mets, $attachment));
+    }
+
+    public function publicAttachmentProvider(): array
+    {
+        return [
+            'public' => ['ATT-1', true],
+            'second public' => ['ATT-10', true],
+            'blocked' => ['ATT-0', false],
+            'deleted' => ['ATT-2', false],
+            'not listed' => ['FOXML', false],
+            'path to a blocked file' => ['ATT-1/../ATT-0', false],
+        ];
+    }
+
+    public function testNoAttachmentIsPublicWhenTheMetsIsUnreadable(): void
+    {
+        $method = new ReflectionMethod(GetFileController::class, 'isPublicAttachment');
+        $method->setAccessible(true);
+
+        $this->assertFalse($method->invoke(null, 'no xml', 'ATT-0'));
+    }
+
+    /**
      * #1969/#1985: process-number and objectIdentifier URLs resolved to the
      * same DB row for the state/embargo checks (findByIdentifier() already
      * handles both), but Fedora path building used the raw request qid
