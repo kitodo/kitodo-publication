@@ -15,6 +15,7 @@ namespace EWW\Dpf\Controller;
  */
 
 use TYPO3\CMS\Core\Utility\GeneralUtility;
+use EWW\Dpf\Helper\SearchOperators;
 use EWW\Dpf\Services\ElasticSearch;
 
 abstract class AbstractSearchController extends \EWW\Dpf\Controller\AbstractController
@@ -71,6 +72,8 @@ abstract class AbstractSearchController extends \EWW\Dpf\Controller\AbstractCont
         if (ctype_digit($searchString)) {
             $searchString = 'qucosa:' . $searchString;
         }
+        // The analyzer drops words like "der" in all fields. Without it, no document would match them.
+        $operators = SearchOperators::query($searchString, ['lenient' => true, 'analyzer' => 'text_de_en']);
         $searchString = $this->escapeQuery($searchString);
 
         $query['body']['query']['bool']['should'][0]['query_string']['query']                                    = $searchString;
@@ -79,6 +82,10 @@ abstract class AbstractSearchController extends \EWW\Dpf\Controller\AbstractCont
         $query['body']['query']['bool']['should'][1]['has_child']['query']['query_string']['default_operator'] = 'AND';
         $query['body']['query']['bool']['minimum_should_match'] = "1";
         $query['body']['query']['bool']['should'][1]['has_child']['type'] = "datastream";
+        if ($operators !== null) {
+            $query['body']['query']['bool']['should'][0]              = $operators;
+            $query['body']['query']['bool']['should'][1]['has_child']['query'] = $operators;
+        }
 
         $query = $this->resultsFilter($query, false);
 

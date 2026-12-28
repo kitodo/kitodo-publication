@@ -83,9 +83,24 @@ PAINLESS;
         if (ctype_digit($searchString)) {
             return $query;
         }
+        // Very long input would keep Elasticsearch busy with every PDF text.
+        if (mb_strlen($searchString, 'UTF-8') > SearchOperators::MAX_LENGTH) {
+            return $query;
+        }
 
         $metadata = $query['body']['query']['bool']['should'];
-        $allWords = ['match' => ['fulltext' => ['query' => $searchString, 'operator' => 'and']]];
+        $allWords = SearchOperators::query($searchString, ['fields' => ['fulltext']]);
+        $textQuery = ['must' => [$allWords]];
+        if ($allWords === null) {
+            $allWords = ['match' => ['fulltext' => ['query' => $searchString, 'operator' => 'and']]];
+            $textQuery = [
+                'must' => [$allWords],
+                // Texts with the words next to each other come first.
+                'should' => [
+                    ['match_phrase' => ['fulltext' => ['query' => $searchString, 'slop' => 2, 'boost' => 3]]],
+                ],
+            ];
+        }
         $query['body']['query']['bool']['should'] = [
             ['bool' => ['_name' => 'metadata', 'should' => $metadata]],
             ['has_child' => [
@@ -94,13 +109,7 @@ PAINLESS;
                 // The best file counts. The small boost keeps these hits below all metadata hits.
                 'score_mode' => 'max',
                 'boost' => 0.01,
-                'query' => ['bool' => [
-                    'must' => [$allWords],
-                    // Texts with the words next to each other come first.
-                    'should' => [
-                        ['match_phrase' => ['fulltext' => ['query' => $searchString, 'slop' => 2, 'boost' => 3]]],
-                    ],
-                ]],
+                'query' => ['bool' => $textQuery],
                 'inner_hits' => [
                     'size' => 1,
                     '_source' => ['DSID', 'LABEL'],
@@ -242,6 +251,9 @@ PAINLESS;
             }
         }
         $expected = min(count($marked), count(self::words(preg_split('/[^\p{L}\p{N}]+/u', $searchString))));
+        if (SearchOperators::hasOr($searchString)) {
+            $expected = min($expected, 1);
+        }
 
         $result = [];
         foreach ($hits as $key => $hit) {

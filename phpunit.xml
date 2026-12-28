@@ -18,6 +18,7 @@
             <file>Tests/Unit/Controller/DocumentFormControllerTest.php</file>
             <file>Tests/Unit/Helper/LatestPublicationsQueryTest.php</file>
             <file>Tests/Unit/Helper/PdfTextSearchTest.php</file>
+            <file>Tests/Unit/Helper/SearchOperatorsTest.php</file>
             <file>Tests/Unit/Controller/SearchFEControllerTest.php</file>
             <file>Tests/Unit/Services/MetsExporterTest.php</file>
             <file>Tests/Unit/Services/MetsSourceTest.php</file>

@@ -154,6 +154,26 @@ namespace EWW\Dpf\Tests\Unit\Controller {
             $this->assertNull($controller->assigned()['pdfTextChoice']);
         }
 
+        public function testNormalSearchKnowsOperators()
+        {
+            $controller = $this->search([], ['fulltext' => 'elbe OR STATE:I'], [], '0');
+            $bool = $controller->queries[0]['body']['query']['bool'];
+
+            $this->assertSame('elbe | STATE:I', $bool['should'][0]['simple_query_string']['query']);
+            $this->assertSame($bool['should'][0], $bool['should'][1]['has_child']['query']);
+            $this->assertSame('1', $bool['minimum_should_match']);
+        }
+
+        public function testNormalSearchWithoutOperatorsIsUnchanged()
+        {
+            $controller = $this->search([], ['fulltext' => 'elbe: "mulde'], [], '0');
+
+            $this->assertSame(
+                ['query_string' => ['query' => 'elbe\\: \\"mulde', 'default_operator' => 'AND']],
+                $controller->queries[0]['body']['query']['bool']['should'][0]
+            );
+        }
+
         public function testNumberHasNoPdfTextSearch()
         {
             $controller = $this->search([], ['fulltext' => '12345'], []);

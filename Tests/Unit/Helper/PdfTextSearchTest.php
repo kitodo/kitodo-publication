@@ -52,6 +52,35 @@ class PdfTextSearchTest extends TestCase
         $this->assertLessThan(1000000, $child['inner_hits']['highlight']['max_analyzed_offset']);
     }
 
+    public function testOperatorsAndPhrases()
+    {
+        $child = PdfTextSearch::extend($this->query, '"karl may" OR winnetou')['body']['query']['bool']['should'][1]['has_child'];
+
+        $query = $child['query']['bool']['must'][0]['simple_query_string'];
+        $this->assertSame('"karl may" | winnetou', $query['query']);
+        $this->assertSame(['fulltext'], $query['fields']);
+        $this->assertSame('and', $query['default_operator']);
+        // the words next to each other would include the operators
+        $this->assertArrayNotHasKey('should', $child['query']['bool']);
+        $this->assertSame($child['query']['bool']['must'][0], $child['inner_hits']['highlight']['highlight_query']);
+    }
+
+    public function testOneWordIsEnoughForAPageWithOr()
+    {
+        $hit = $this->hit(['pdf_text'], ['[elbe] und [mulde]', 'die [elbe]', 'die [mulde]']);
+        $passages = function ($search) use ($hit) {
+            return PdfTextSearch::pageQuery([$hit], $search)['body']['script_fields']['pages']['script']['params']['passages'];
+        };
+
+        $this->assertCount(3, $passages('elbe OR mulde')['qucosa:1/ATT-0']);
+        $this->assertCount(1, $passages('elbe AND mulde')['qucosa:1/ATT-0']);
+    }
+
+    public function testVeryLongInputIsNotSearchedInPdfText()
+    {
+        $this->assertSame($this->query, PdfTextSearch::extend($this->query, str_repeat('elbe ', 101) . 'x'));
+    }
+
     public function testNumberIsAnIdentifierAndNotSearchedInPdfText()
     {
         $this->assertSame($this->query, PdfTextSearch::extend($this->query, ' 12345 '));
