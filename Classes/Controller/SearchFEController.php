@@ -28,6 +28,9 @@ class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
     /** Authors per hit in the result list. */
     const MAX_AUTHORS = 3;
 
+    /** @var bool the request is a search form with input */
+    private $formSent = false;
+
     /**
      * action
      * @var string
@@ -97,6 +100,7 @@ class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
         if ((!empty($query))) {
             $this->query = $this->filterSafelyParameters($query);
             $this->currentPage = 1;
+            $this->formSent = true;
         } else {
             // restore query
             $this->query = (!empty($session[$this->action]['query'])) ? $session[$this->action]['query'] : array();
@@ -127,6 +131,7 @@ class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
         if ($this->action == 'extendedSearch') {
             $this->forward('extendedSearch');
         }
+        $this->redirectSentForm();
     }
 
     /**
@@ -246,6 +251,22 @@ class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
     {
         if ($this->action == 'search') {
             $this->forward('search');
+        }
+        $this->redirectSentForm();
+    }
+
+    /**
+     * Shows the results at a normal address, so that the back button does not send the form again.
+     * The actions catch all exceptions, also the one of the redirect. So this has to happen before them.
+     *
+     * @return void
+     * @throws \TYPO3\CMS\Extbase\Mvc\Exception\StopActionException
+     */
+    private function redirectSentForm()
+    {
+        if ($this->formSent && is_array($this->query) && array_filter($this->query)) {
+            $this->setSession();
+            $this->redirect($this->action);
         }
     }
 

@@ -216,6 +216,45 @@ namespace EWW\Dpf\Tests\Unit\Controller {
             $this->assertSame(['fulltext' => 'karl may'], $controller->assigned()['query']);
         }
 
+        /** @dataProvider sentForms */
+        public function testSentFormRedirectsToTheResults($action, $query, $redirects)
+        {
+            $old = ['search' => ['query' => ['fulltext' => 'old'], 'currentPage' => 3]];
+            TestSearchFEController::$session = $old;
+            $_GET = ['tx_dpf_frontendsearch' => ['action' => $action]];
+            $_POST = ['tx_dpf_frontendsearch' => ['query' => $query]];
+
+            $controller = new TestSearchFEController();
+            $controller->prepare('1', false);
+            $controller->{'initialize' . ucfirst($action) . 'Action'}();
+
+            $this->assertSame($redirects, $controller->redirects);
+            if ($redirects) {
+                $old = [$action => ['query' => $query, 'currentPage' => 1]];
+            }
+            $this->assertSame($old, TestSearchFEController::$session);
+        }
+
+        public function sentForms()
+        {
+            return [
+                'simple search' => ['search', ['fulltext' => 'karl may'], ['search']],
+                'extended search' => ['extendedSearch', ['title' => 'karl may', 'doctype' => '0'], ['extendedSearch']],
+                'empty simple search' => ['search', ['fulltext' => ''], []],
+                'text instead of a list' => ['search', 'karl may', []],
+                'empty extended search' => ['extendedSearch', ['title' => '', 'doctype' => '0'], []],
+            ];
+        }
+
+        public function testResultAddressDoesNotRedirectAgain()
+        {
+            $controller = $this->search([], [], ['query' => ['fulltext' => 'karl may'], 'currentPage' => 1]);
+            $controller->initializeSearchAction();
+
+            $this->assertSame([], $controller->redirects);
+            $this->assertSame(13, $controller->assigned()['resultList']['total']);
+        }
+
         /** @dataProvider authorLists */
         public function testShowsAtMostThreeAuthors($authors, $expected)
         {
@@ -256,6 +295,7 @@ namespace EWW\Dpf\Tests\Unit\Controller {
     {
         public static $session = [];
         public $queries = [];
+        public $redirects = [];
         public $settings;
         public $view;
         private $failingCount;
@@ -287,6 +327,11 @@ namespace EWW\Dpf\Tests\Unit\Controller {
         public function setSessionData($key, $data)
         {
             self::$session = $data;
+        }
+
+        protected function redirect($actionName, $controllerName = null, $extensionName = null, array $arguments = null, $pageUid = null, $delay = 0, $statusCode = 303)
+        {
+            $this->redirects[] = $actionName;
         }
 
         protected function documentTypeNames()
