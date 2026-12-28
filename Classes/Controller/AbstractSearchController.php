@@ -20,6 +20,9 @@ use EWW\Dpf\Services\ElasticSearch;
 
 abstract class AbstractSearchController extends \EWW\Dpf\Controller\AbstractController
 {
+    // Elasticsearch rejects pages behind this hit (index.max_result_window).
+    const MAX_HITS = 10000;
+
     // search terms
     private static $terms   = ['_id', 'OWNER_ID', 'submitter', 'project'];
 
@@ -54,6 +57,22 @@ abstract class AbstractSearchController extends \EWW\Dpf\Controller\AbstractCont
         $results = $elasticSearch->search($query, $type);
 
         return $results;
+    }
+
+    /**
+     * Number of pages that Elasticsearch can show.
+     *
+     * @param int $total
+     * @param int $itemsPerPage
+     * @return int
+     */
+    public static function numberOfPages($total, $itemsPerPage)
+    {
+        if ($itemsPerPage < 1) {
+            return 0;
+        }
+
+        return (int) min(ceil($total / $itemsPerPage), floor(self::MAX_HITS / $itemsPerPage));
     }
 
     /**

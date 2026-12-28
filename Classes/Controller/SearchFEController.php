@@ -303,6 +303,7 @@ class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
     private function getResults($query)
     {
         $size = $this->settings['list']['paginate']['itemsPerPage'];
+        $this->currentPage = min($this->currentPage, max(1, self::numberOfPages(self::MAX_HITS, $size)));
 
         $query['body']['from'] = ($this->currentPage - 1) * $size;
         $query['body']['size'] = $size;

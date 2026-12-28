@@ -21,6 +21,7 @@ namespace EWW\Dpf\ViewHelpers\Widget\Controller;
  * The TYPO3 project - inspiring people to share!                         *
  *                                                                        */
 
+use EWW\Dpf\Controller\SearchFEController;
 use TYPO3\CMS\Core\Utility\ArrayUtility;
 use TYPO3\CMS\Extbase\Persistence\ObjectStorage;
 use TYPO3\CMS\Extbase\Persistence\QueryResultInterface;
@@ -81,7 +82,7 @@ class PaginateController extends AbstractWidgetController
         $this->objects = $this->widgetConfiguration['objects'];
         ArrayUtility::mergeRecursiveWithOverrule($this->configuration, $this->widgetConfiguration['configuration'], false);
         $itemsPerPage               = (int) $this->configuration['itemsPerPage'];
-        $this->numberOfPages        = $itemsPerPage > 0 ? ceil($this->widgetConfiguration['total'] / $itemsPerPage) : 0;
+        $this->numberOfPages        = SearchFEController::numberOfPages((int) $this->widgetConfiguration['total'], $itemsPerPage);
         $this->maximumNumberOfLinks = (int) $this->configuration['maximumNumberOfLinks'];
     }
 

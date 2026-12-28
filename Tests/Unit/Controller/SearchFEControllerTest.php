@@ -174,6 +174,25 @@ namespace EWW\Dpf\Tests\Unit\Controller {
             );
         }
 
+        public function testPageBehindTheSearchLimitShowsTheLastPossiblePage()
+        {
+            $session = ['query' => ['fulltext' => 'dresden'], 'currentPage' => 1];
+            $controller = $this->search(['@widget_0' => ['currentPage' => '1222']], [], $session, '0');
+
+            $this->assertSame(9980, $controller->queries[0]['body']['from']);
+            $this->assertSame(500, $controller->assigned()['currentPage']);
+        }
+
+        public function testNumberOfPagesStopsAtTheSearchLimit()
+        {
+            $this->assertSame(0, SearchFEController::numberOfPages(0, 20));
+            $this->assertSame(2, SearchFEController::numberOfPages(21, 20));
+            $this->assertSame(500, SearchFEController::numberOfPages(24422, 20));
+            // 334 pages would need 10,020 hits
+            $this->assertSame(333, SearchFEController::numberOfPages(24422, 30));
+            $this->assertSame(0, SearchFEController::numberOfPages(24422, 0));
+        }
+
         public function testNumberHasNoPdfTextSearch()
         {
             $controller = $this->search([], ['fulltext' => '12345'], []);
