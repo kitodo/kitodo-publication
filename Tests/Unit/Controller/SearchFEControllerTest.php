@@ -216,6 +216,32 @@ namespace EWW\Dpf\Tests\Unit\Controller {
             $this->assertSame(['fulltext' => 'karl may'], $controller->assigned()['query']);
         }
 
+        /** @dataProvider authorLists */
+        public function testShowsAtMostThreeAuthors($authors, $expected)
+        {
+            $this->assertSame($expected, SearchFEController::shortAuthors($authors));
+        }
+
+        public function authorLists()
+        {
+            return [
+                'none' => [[], ''],
+                'field is missing' => [null, ''],
+                'one' => [['Ada One'], 'Ada One'],
+                'three' => [['A', 'B', 'C'], 'A, B, C'],
+                'four' => [['A', 'B', 'C', 'D'], 'A, B, C et al.'],
+                'blank names' => [['', 'A', ' '], 'A'],
+            ];
+        }
+
+        public function testHitsHaveShortAuthorsAndTypeNameWithoutDate()
+        {
+            $hit = $this->search([], ['fulltext' => 'karl may'], [])->assigned()['resultList']['hits'][0];
+
+            $this->assertSame('A, B, C et al.', $hit['authors']);
+            $this->assertSame('Artikel', $hit['type']);
+        }
+
         public function testNumberHasNoPdfTextSearch()
         {
             $controller = $this->search([], ['fulltext' => '12345'], []);
@@ -263,6 +289,11 @@ namespace EWW\Dpf\Tests\Unit\Controller {
             self::$session = $data;
         }
 
+        protected function documentTypeNames()
+        {
+            return ['article' => 'Artikel'];
+        }
+
         public function resultsFilter($query, $showDeleted = false)
         {
             return $query;
@@ -286,6 +317,7 @@ namespace EWW\Dpf\Tests\Unit\Controller {
 
             return ['total' => $total, 'hits' => [[
                 '_id' => 'qucosa:1',
+                '_source' => ['_dissemination' => ['_content' => ['author' => ['A', 'B', 'C', 'D'], 'doctype' => 'article']]],
                 'matched_queries' => ['pdf_text'],
                 'inner_hits' => ['datastream' => ['hits' => ['hits' => [$file]]]],
             ]]];

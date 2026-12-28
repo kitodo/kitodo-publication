@@ -25,6 +25,8 @@ use TYPO3\CMS\Core\Utility\MathUtility;
  */
 class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
 {
+    /** Authors per hit in the result list. */
+    const MAX_AUTHORS = 3;
 
     /**
      * action
@@ -314,7 +316,31 @@ class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
 
         $resultList = $this->getResultList($query, $this->type);
 
+        $typeNames = $this->documentTypeNames();
+        foreach ($resultList['hits'] ?? [] as $key => $hit) {
+            $content = $hit['_source']['_dissemination']['_content'] ?? [];
+            $resultList['hits'][$key]['authors'] = self::shortAuthors($content['author'] ?? []);
+            $resultList['hits'][$key]['type'] = $typeNames[$content['doctype'] ?? ''] ?? '';
+        }
+
         return $resultList;
+    }
+
+    /**
+     * Some publications have more than 100 authors, the result list shows three.
+     *
+     * @param array|null $authors
+     * @return string
+     */
+    public static function shortAuthors($authors)
+    {
+        $authors = array_diff(array_map('trim', (array) $authors), ['']);
+        $names = implode(', ', array_slice($authors, 0, self::MAX_AUTHORS));
+        if (count($authors) > self::MAX_AUTHORS) {
+            $names .= ' et al.';
+        }
+
+        return $names;
     }
 
     /**
@@ -346,15 +372,23 @@ class SearchFEController extends \EWW\Dpf\Controller\AbstractSearchController
      */
     private function docTypes()
     {
-        // get document types
-        $allTypes = $this->documentTypeRepository->findAll();
         // add empty field
-        $docTypeArray[0] = ' ';
-        foreach ($allTypes as $key => $value) {
-            $docTypeArray[$value->getName()] = $value->getDisplayName();
-        }
+        $docTypeArray = [0 => ' '] + $this->documentTypeNames();
         asort($docTypeArray);
         $this->view->assign('docTypes', $docTypeArray);
+    }
+
+    /**
+     * @return array display names of the document types by their name
+     */
+    protected function documentTypeNames()
+    {
+        $names = [];
+        foreach ($this->documentTypeRepository->findAll() as $documentType) {
+            $names[$documentType->getName()] = $documentType->getDisplayName();
+        }
+
+        return $names;
     }
 
     /**

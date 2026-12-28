@@ -19,7 +19,7 @@
         <f:if condition="{entry._source._dissemination}">
             <f:then>
                 <li>
-                    <dl class="{f:if(condition: entry.pdfText, then: 'with-pdf-text')}">
+                    <dl>
                         <dd>
                             <dpf:calcIndex currentIndex="{eIterator.cycle}" currentPage="{currentPage}"
                                            itemsPerPage="{settings.list.paginate.itemsPerPage}"/>
@@ -32,22 +32,16 @@
                             </f:if>
                             </f:link.page>
                         </dd>
-                        <dd class="author">
-                            <f:if condition="{entry._source._dissemination._content.distribution_date.0}">
-                                <f:then>
-                                    {entry._source._dissemination._content.author.0}
-                                </f:then>
-                            </f:if>
-                        </dd>
+                        <f:if condition="{entry.authors}">
+                            <dd class="author">{entry.authors}</dd>
+                        </f:if>
+                        <f:comment>The style sheet shows this line above the title.</f:comment>
                         <dd class="date">
+                            {entry.type}
                             <f:if condition="{entry._source._dissemination._content.distribution_date.0}">
-                                <f:then>
-                                    <f:format.date date="{entry._source._dissemination._content.distribution_date.0}"
-                                                   format="d.m.Y"/>
-                                </f:then>
-                                <f:else>
-                                    -
-                                </f:else>
+                                <f:if condition="{entry.type}">·</f:if>
+                                <f:format.date date="{entry._source._dissemination._content.distribution_date.0}"
+                                               format="d.m.Y"/>
                             </f:if>
                         </dd>
                         <f:if condition="{entry.pdfText}">

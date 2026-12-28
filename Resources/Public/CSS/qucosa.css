@@ -577,13 +577,31 @@ ul.error-files-backbutton li {
   margin: 12px 0 20px;
 }
 
-/* author and date float in the bottom margin, the PDF text comes below them */
-.tx-dpf .tx-dlf-listview-list dl.with-pdf-text {
-  margin-bottom: 0;
+/* type and date in a small line above the title, authors below it */
+.tx-dpf .tx-dlf-listview-list li {
+  padding: 14px 0;
+}
+
+.tx-dpf .tx-dlf-listview-list dl {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.tx-dpf .tx-dlf-listview-list dd.date {
+  order: -1;
+  margin-bottom: 2px;
+  color: #595959;
+  font-size: 0.85em;
+}
+
+.tx-dpf .tx-dlf-listview-list dd.author {
+  margin-top: 4px;
+  color: #333;
+  font-size: 1em;
 }
 
 .tx-dpf .tx-dlf-listview-list .pdf-text {
-  clear: both;
   padding-top: 4px;
   overflow-wrap: anywhere;
 }
