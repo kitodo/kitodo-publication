@@ -693,6 +693,9 @@ define(['jquery', 'TYPO3/CMS/Dpf/jquery-ui','twbs/bootstrap-datetimepicker'], fu
         initTextareaLimit();
 
         $('[data-toggle="tooltip"]').tooltip();
+        // These buttons open a dialog, so data-toggle is already taken.
+        // Hover only: the dialog returns the focus to the button and would reopen the tooltip.
+        $('[data-toggle="modal"][title]').tooltip({trigger: 'hover'});
         var $disableForm = $('form[data-disabled]').attr('data-disabled');
         if ($disableForm) {
             $('.input-field').each(function() {$(this).attr('disabled', 'disabled');});
