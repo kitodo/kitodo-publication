@@ -13,7 +13,7 @@
     -->
 </f:comment>
 
-<div class="search-count">
+<span class="search-count">
     <f:if condition="{total}">
         <f:then>
             <strong><f:format.number decimals="0" thousandsSeparator="{f:translate(key: 'search.resultList.thousands')}">{total}</f:format.number></strong>
@@ -24,4 +24,4 @@
         </f:then>
         <f:else><f:translate key="search.resultList.nothingFound"/></f:else>
     </f:if>
-</div>
+</span>

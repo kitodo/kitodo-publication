@@ -674,6 +674,10 @@ Sächsische Landesbibliothek- Staats- und Universitätsbibliothek Dresden
 			<source>,</source>
 			<target>.</target>
 		</trans-unit>
+		<trans-unit id="search.resultList.heading" approved="yes">
+			<source>Search results</source>
+			<target>Suchergebnisse</target>
+		</trans-unit>
 		<trans-unit id="search.resultList.identifier" approved="yes">
 			<source>Identifier</source>
 			<target>Identifier</target>

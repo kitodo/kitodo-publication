@@ -94,7 +94,7 @@
         <f:render partial="SearchFE/Latest" arguments="{latest: latest, settings: settings}"/>
     </f:if>
     <f:if condition="{query}">
-        <div class="search-results">
+        <div class="search-results" role="region" aria-label="{f:translate(key: 'search.resultList.heading')}">
             <f:render partial="SearchFE/ResultCount" arguments="{total: resultList.total}"/>
             <dpf:widget.paginate objects="{resultList.hits}"
                 total="{resultList.total}" as="paginatedResults"

@@ -398,6 +398,11 @@ dd.date {
     float: right;
 }
 
+.tx-dpf .fe-form-group .form-control::placeholder {
+    color: #666;
+    opacity: 1;
+}
+
 /* this field has no label on its left side */
 .tx-dpf .fe-form-group .form-control {
     padding: 0 10px;
@@ -517,8 +522,15 @@ ul.error-files-backbutton li {
   color: #333;
 }
 
+/* as large as the title behind it, but quieter */
+.tx-dpf .tx-dlf-listview-list .result-number {
+  font-size: 1.3em;
+  color: #666;
+}
+
 /* same line below it as the switch, so both heads of the list look alike */
 .tx-dpf .search-count {
+  display: block;
   margin: 0 0 14px;
   padding: 0 0 9px;
   border-bottom: 1px solid #ccc;

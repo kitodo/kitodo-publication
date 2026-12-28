@@ -22,7 +22,9 @@
                 noCacheHash="1">
 
             <f:form.textfield property="fulltext" placeholder="{f:translate(key: 'search.form.label.query')}"
-                              id="tx-dlf-search-query" value="{query.fulltext}"/>
+                              id="tx-dlf-search-query"
+                              additionalAttributes="{aria-label: '{f:translate(key: \'search.form.label.query\')}'}"
+                              value="{query.fulltext}"/>
 
             <f:form.button id="submit" class="" type="submit">
                 {f:translate(key: 'search.form.button.search')}

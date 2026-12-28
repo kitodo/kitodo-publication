@@ -491,6 +491,9 @@ Date: ###DATE###
 		<trans-unit id="search.resultList.thousands">
 			<source>,</source>
 		</trans-unit>
+		<trans-unit id="search.resultList.heading">
+			<source>Search results</source>
+		</trans-unit>
 		<trans-unit id="search.resultList.identifier">
 			<source>Identifier</source>
 		</trans-unit>
