@@ -103,3 +103,5 @@ $TYPO3_CONF_VARS['BE']['AJAX']['AjaxDocumentFormController:fieldAction'] = 'EXT:
 // falls back to an empty config (not even the base "default" preset) if the
 // name isn't registered.
 $GLOBALS['TYPO3_CONF_VARS']['RTE']['Presets']['dpfInfoText'] = 'EXT:dpf/Configuration/RTE/InfoText.yaml';
+
+$GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['t3lib/class.t3lib_pagerenderer.php']['render-preProcess'][] = \EWW\Dpf\Hooks\ScriptVersion::class . '->addToScriptUrls';

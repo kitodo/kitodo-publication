@@ -10,6 +10,7 @@
             <file>Tests/Unit/Controller/GetFileControllerTest.php</file>
             <file>Tests/Unit/Controller/GetFileNumericAccessTest.php</file>
             <file>Tests/Unit/Security/PreviewTokenTest.php</file>
+            <file>Tests/Unit/Hooks/ScriptVersionTest.php</file>
             <file>Tests/Unit/Helper/AccelRedirectTest.php</file>
             <file>Tests/Unit/Helper/ModsTest.php</file>
             <file>Tests/Unit/Helper/DocumentTypeGuardTest.php</file>
