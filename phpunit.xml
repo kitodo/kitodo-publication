@@ -22,6 +22,7 @@
             <file>Tests/Unit/Controller/SearchFEControllerTest.php</file>
             <file>Tests/Unit/Services/MetsExporterTest.php</file>
             <file>Tests/Unit/Services/MetsSourceTest.php</file>
+            <file>Tests/Unit/Services/ClientMoveTest.php</file>
             <file>Tests/Unit/Helper/DataCiteXmlTest.php</file>
             <file>Tests/Unit/Services/Identifier/UrnBuilderTest.php</file>
             <file>Tests/Unit/Helper/XxeProtectionTest.php</file>

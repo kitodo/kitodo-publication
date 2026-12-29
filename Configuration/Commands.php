@@ -1,4 +1,5 @@
 <?php
+use EWW\Dpf\Command\MoveClientCommand;
 use EWW\Dpf\Command\ResendNotificationCommand;
 use EWW\Dpf\Command\ReplaceFileCommand;
 
@@ -12,5 +13,8 @@ return [
     ],
     'dpf:replace-file' => [
         'class' => ReplaceFileCommand::class,
+    ],
+    'dpf:move-client' => [
+        'class' => MoveClientCommand::class,
     ],
 ];
