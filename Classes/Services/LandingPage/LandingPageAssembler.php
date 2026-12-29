@@ -1086,6 +1086,9 @@ class LandingPageAssembler
 
     private function firstXPathValue(\SimpleXMLElement $node, string $xpath): string
     {
+        // xpath() results do not inherit the namespaces registered on their parent
+        $node->registerXPathNamespace('mods', 'http://www.loc.gov/mods/v3');
+        $node->registerXPathNamespace('slub', 'http://slub-dresden.de/');
         $result = $node->xpath($xpath);
         return !empty($result) ? (string)$result[0] : '';
     }

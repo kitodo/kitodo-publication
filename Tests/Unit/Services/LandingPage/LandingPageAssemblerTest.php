@@ -1541,4 +1541,36 @@ XML;
         MetsDocument::registerNamespaces($xml);
         return $xml;
     }
+
+    /**
+     * Migrated documents often bind the MODS namespace to "v3" or to no
+     * prefix. xpath() results do not inherit the registration of their parent.
+     *
+     * @test
+     * @dataProvider modsPrefixes
+     */
+    public function readsValuesOfAnyModsPrefix(string $open, string $close, string $xmlns)
+    {
+        $xml = simplexml_load_string(
+            "<{$open}mods {$xmlns}=\"http://www.loc.gov/mods/v3\"><{$open}titleInfo>"
+            . "<{$open}title>Titel</{$close}title></{$close}titleInfo></{$close}mods>"
+        );
+        $xml->registerXPathNamespace('mods', 'http://www.loc.gov/mods/v3');
+        $nodes = $xml->xpath('//mods:titleInfo');
+
+        $method = new \ReflectionMethod(LandingPageAssembler::class, 'firstXPathValue');
+        $method->setAccessible(true);
+        $assembler = (new \ReflectionClass(LandingPageAssembler::class))->newInstanceWithoutConstructor();
+
+        $this->assertSame('Titel', $method->invoke($assembler, $nodes[0], 'mods:title'));
+    }
+
+    public function modsPrefixes(): array
+    {
+        return [
+            'mods' => ['mods:', 'mods:', 'xmlns:mods'],
+            'v3' => ['v3:', 'v3:', 'xmlns:v3'],
+            'no prefix' => ['', '', 'xmlns'],
+        ];
+    }
 }
