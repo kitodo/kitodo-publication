@@ -124,20 +124,11 @@ class XSLTransformator
             $filePath = $transformationFile->getFile()->getOriginalResource()->getIdentifier();
             $documentTransformer = new DocumentTransformer();
 
-            if ( !$document->getRemoteState() || $document->getRemoteState() == 'NONE' ) {
-                $remoteState = 'ACTIVE';
-            } else {
-                $remoteState = $document->getRemoteState();
-            }
-
-            $transformParams = [
-                'record_state' => $remoteState,
-                'agent_name' => $ownerId,
-                'document_type' => $document->getDocumentType()->getName(),
-                'process_number' => $document->getProcessNumber(),
-                'collection_namespace' => $this->clientConfigurationManager->getFedraCollectionNamespace(),
-                'date_issued' => $document->getDateIssued(),
-            ];
+            $transformParams = $this->getOutputParams(
+                $document,
+                $ownerId,
+                $this->clientConfigurationManager->getFedraCollectionNamespace()
+            );
 
             if ($xmlData) {
                 $transformedXml = $documentTransformer->transform(
@@ -166,6 +157,33 @@ class XSLTransformator
         }
 
         return $transformedXml;
+    }
+
+    /**
+     * Parameters for the output stylesheet. The object identifier names the Fedora
+     * resource. It differs from the process number for migrated documents.
+     *
+     * @param Document $document
+     * @param mixed $ownerId
+     * @param mixed $collectionNamespace
+     * @return array
+     */
+    public function getOutputParams(Document $document, $ownerId, $collectionNamespace): array
+    {
+        $remoteState = $document->getRemoteState();
+        if (!$remoteState || $remoteState == 'NONE') {
+            $remoteState = 'ACTIVE';
+        }
+
+        return [
+            'record_state' => $remoteState,
+            'agent_name' => $ownerId,
+            'document_type' => $document->getDocumentType()->getName(),
+            'process_number' => $document->getProcessNumber(),
+            'object_identifier' => (string)$document->getObjectIdentifier(),
+            'collection_namespace' => $collectionNamespace,
+            'date_issued' => $document->getDateIssued(),
+        ];
     }
 
 }
