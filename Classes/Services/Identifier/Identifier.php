@@ -17,6 +17,18 @@ namespace EWW\Dpf\Services\Identifier;
 class Identifier
 {
     /**
+     * Check if the given identifier only has characters that UIDs, process numbers
+     * and object identifiers use.
+     *
+     * @param mixed $identifier Identifier literal
+     * @return bool True, if the identifier can belong to a document
+     */
+    public static function isValid($identifier): bool
+    {
+        return is_string($identifier) && preg_match('/^[A-Za-z0-9._:-]+$/D', $identifier) === 1;
+    }
+
+    /**
      * Check if the given identfier is an integer and as such
      * could be an Extbase record UID.
      *

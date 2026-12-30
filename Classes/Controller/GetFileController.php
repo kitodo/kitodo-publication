@@ -898,6 +898,11 @@ class GetFileController extends ActionController
             throw new ForbiddenException();
         }
 
+        // Fedora ignores a part after "#", but the database lookup of the embargo does not
+        if ($this->request->hasArgument('qid') && !Identifier::isValid($this->request->getArgument('qid'))) {
+            throw new Exception('Document not found', 404);
+        }
+
         if (!empty($this->settings['api'])) {
             $this->secretKey = $this->settings['api']['deliverInactiveSecretKey'];
             $this->metsUriTemplate = $this->settings['api']['metsDisseminationUri'];
