@@ -1253,12 +1253,12 @@ class LandingPageAssembler
      * "5,1 (2025)"), matching the legacy system. Not in the relatedItem
      * stub, not in the public search index - only in the target's own
      * MODS, so this is a live METS fetch. Never throws: any failure
-     * (Fedora down, no apiPid in a non-frontend context) leaves the title
+     * (Fedora down, no METS address in a non-frontend context) leaves the title
      * without the designation, same as today.
      */
     private function resolveIssueDesignation(string $objectIdentifier, array $settings): string
     {
-        if ($objectIdentifier === '' || empty($settings['apiPid'])) {
+        if ($objectIdentifier === '' || empty($settings['api']['metsDisseminationUri'])) {
             return '';
         }
 
@@ -1289,27 +1289,16 @@ class LandingPageAssembler
     }
 
     /**
-     * Fetches another document's METS via the same disseminator mechanism
-     * LandingPageController uses for the current document - GetFileController
-     * needs a real frontend request context (apiPid, TSFE), so this is a
-     * no-op outside one (unit tests, CLI).
+     * METS of another document, from the same source as the current one. Needs the object
+     * manager and the settings of the frontend.
      */
     private function fetchTargetMetsDocument(string $objectIdentifier, array $settings): ?MetsDocument
     {
-        $apiPid = (int)($settings['apiPid'] ?? 0);
-
-        /** @var ContentObjectRenderer $cObj */
-        $cObj = GeneralUtility::makeInstance(ContentObjectRenderer::class);
-        $metsUrl = $cObj->typoLink_URL([
-            'parameter'        => $apiPid,
-            'additionalParams' => '&tx_dpf_getfile[qid]=' . rawurlencode($objectIdentifier)
-                . '&tx_dpf_getfile[action]=mets',
-            'forceAbsoluteUrl' => true,
-            'useCacheHash'     => 0,
-        ]);
-
-        $doc = MetsDocument::getInstance($metsUrl);
-        return ($doc !== null && $doc->ready) ? $doc : null;
+        $doc = MetsDocument::forPage($objectIdentifier, $settings, false);
+        if ($doc === null || !$doc->ready) {
+            return null;
+        }
+        return $doc;
     }
 
     /**

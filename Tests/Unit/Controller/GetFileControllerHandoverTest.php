@@ -5,6 +5,8 @@ use EWW\Dpf\Configuration\ClientConfigurationManager;
 use EWW\Dpf\Controller\GetFileController;
 use EWW\Dpf\Domain\Model\Document;
 use EWW\Dpf\Domain\Repository\DocumentRepository;
+use EWW\Dpf\Services\Mets\MetsCache;
+use EWW\Dpf\Services\Mets\MetsSource;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -139,24 +141,36 @@ class GetFileControllerHandoverTest extends TestCase
 }
 
 /**
- * Replaces the requests to Fedora and to the METS service.
+ * Replaces the requests to Fedora.
+ */
+class HandoverTestMetsSource extends MetsSource
+{
+    private $client;
+
+    public function __construct($repository, $configuration, $client)
+    {
+        parent::__construct($repository, $configuration, new MetsCache());
+        $this->client = $client;
+    }
+
+    public function fedoraClient(): Client
+    {
+        return $this->client;
+    }
+}
+
+/**
+ * Replaces the requests to the METS service.
  */
 class HandoverTestGetFileController extends GetFileController
 {
-    private $client;
     private $test;
 
     public function __construct($repository, $configuration, $client, $test)
     {
-        parent::__construct($repository, $configuration);
-        $this->client = $client;
+        parent::__construct($repository, $configuration, new HandoverTestMetsSource($repository, $configuration, $client));
         $this->test = $test;
         $this->response = new WebResponse();
-    }
-
-    protected function getAuthenticatedFedoraClient(): Client
-    {
-        return $this->client;
     }
 
     protected function fetchMetsXml(string $objectIdentifier): string

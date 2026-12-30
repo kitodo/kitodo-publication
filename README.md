@@ -23,6 +23,33 @@ The image is defined in `Build/Dockerfile`. It contains PHP and Composer. It doe
 * https://www.kitodo.org/
 * http://www.b-i-t-online.de/sponsored/Kitodo
 
+## METS cache
+
+The API and the landing pages can keep the METS of remote documents in a cache, so that many
+visitors at once do not all reach Fedora. The cache is off by default. To switch it on, set a
+backend with tag support in `LocalConfiguration.php`:
+
+```php
+'SYS' => ['caching' => ['cacheConfigurations' => ['dpf_mets' => [
+    'frontend' => \TYPO3\CMS\Core\Cache\Frontend\VariableFrontend::class,
+    'backend' => \TYPO3\CMS\Core\Cache\Backend\RedisBackend::class,
+    'options' => [
+        'hostname' => '127.0.0.1',
+        'database' => 4, // only for this cache, clearing the cache empties the database
+        'compression' => true,
+        'connectionTimeout' => 1,
+        'defaultLifetime' => 604800,
+    ],
+]]]],
+```
+
+- The scheduler task "Caching framework garbage collection" must run for this backend. It removes old tags.
+- A change in the backoffice clears the document and the documents related to it.
+- After a change directly in Fedora, for example by a migration, clear the whole cache.
+
+The landing page needs the address of the METS service in the TypoScript constant
+`plugin.tx_dpf.settings.api.metsDisseminationUri`.
+
 ## Funding
 
 Funded by European Regional Development Fund (EFRE)

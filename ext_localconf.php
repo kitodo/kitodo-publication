@@ -22,6 +22,14 @@ if (is_file($composerAutoloadFile)) {
     require_once $composerAutoloadFile;
 }
 
+// METS of remote documents. Off until the site configuration sets another backend.
+if (!isset($GLOBALS['TYPO3_CONF_VARS']['SYS']['caching']['cacheConfigurations'][\EWW\Dpf\Services\Mets\MetsCache::NAME])) {
+    $GLOBALS['TYPO3_CONF_VARS']['SYS']['caching']['cacheConfigurations'][\EWW\Dpf\Services\Mets\MetsCache::NAME] = [
+        'frontend' => \TYPO3\CMS\Core\Cache\Frontend\VariableFrontend::class,
+        'backend' => \TYPO3\CMS\Core\Cache\Backend\NullBackend::class,
+    ];
+}
+
 $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['scheduler']['tasks']['EWW\Dpf\Tasks\TransferTask'] = array(
     'extension'   => $_EXTKEY,
     'title'       => 'Kitodo.Publication-Dokumente ans Repository übertragen.',

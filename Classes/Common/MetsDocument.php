@@ -16,6 +16,9 @@ namespace EWW\Dpf\Common;
 
 use EWW\Dpf\Services\Metadata\MetadataExtractor;
 use EWW\Dpf\Services\Metadata\MetadataMappingRepository;
+use EWW\Dpf\Services\Mets\MetsSource;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
+use TYPO3\CMS\Extbase\Object\ObjectManager;
 
 /**
  * dpf-native METS document for the landing-page plugins.
@@ -97,15 +100,16 @@ class MetsDocument
     protected static $loadFailures = [];
 
     /**
-     * Get a document instance for the given METS URL.
+     * Get the document with this key, load its METS if this request has not done so yet.
      *
      * Memoized per request: all five landing-page plugins load the same
      * document, the METS must be fetched only once.
      *
-     * @param string $location
+     * @param string $location Key of the document in this request, for example its address
+     * @param callable|null $load Returns the METS XML, default is a request to the location
      * @return MetsDocument|null
      */
-    public static function getInstance(string $location)
+    public static function getInstance(string $location, callable $load = null)
     {
         $key = md5($location);
         if (array_key_exists($key, self::$registry)) {
@@ -114,10 +118,12 @@ class MetsDocument
 
         $instance = null;
         try {
-            $response = (new \GuzzleHttp\Client())->get($location, ['timeout' => 90]);
-            if ($response->getStatusCode() === 200) {
-                $instance = self::fromXmlString((string) $response->getBody(), $location);
+            if ($load === null) {
+                $load = static function () use ($location): string {
+                    return (string)(new \GuzzleHttp\Client())->get($location, ['timeout' => 90])->getBody();
+                };
             }
+            $instance = self::fromXmlString($load(), $location);
         } catch (\Throwable $exception) {
             $instance = null;
             self::$loadFailures[$key] = self::statusForLoadFailure($exception);
@@ -128,13 +134,36 @@ class MetsDocument
     }
 
     /**
+     * The document as a landing page needs it, without a request to our own server.
+     *
+     * @param array $settings plugin.tx_dpf.settings
+     * @param bool $validToken Whether the request has a valid preview token for this document
+     * @return MetsDocument|null
+     */
+    public static function forPage(string $qid, array $settings, bool $validToken)
+    {
+        return self::getInstance(self::pageKey($qid), static function () use ($qid, $settings, $validToken): string {
+            return GeneralUtility::makeInstance(ObjectManager::class)->get(MetsSource::class)->forDocument(
+                $qid,
+                (string)($settings['api']['metsDisseminationUri'] ?? ''),
+                $validToken
+            );
+        });
+    }
+
+    public static function pageKey(string $qid): string
+    {
+        return "mets:$qid";
+    }
+
+    /**
      * HTTP status for a page whose METS could not be loaded: 404 when the
      * server rejected the request (unknown id), 503 for every other failure
      * (outage, timeout), so a crawler does not drop a page for a passing error.
      */
     public static function statusForLoadFailure(\Throwable $exception): int
     {
-        if ($exception instanceof \GuzzleHttp\Exception\ClientException) {
+        if (in_array($exception->getCode(), [403, 404, 405, 410], true)) {
             return 404;
         }
         return 503;

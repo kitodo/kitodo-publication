@@ -25,10 +25,9 @@ use EWW\Dpf\Domain\Repository\DocumentRepository;
 use EWW\Dpf\Domain\Workflow\DocumentWorkflow;
 use EWW\Dpf\Helper\AccelRedirect;
 use EWW\Dpf\Helper\DataCiteXml;
-use EWW\Dpf\Services\ElasticSearch\PublicElasticSearch;
 use EWW\Dpf\Services\FilenameGenerator;
 use EWW\Dpf\Services\Identifier\Identifier;
-use EWW\Dpf\Services\Storage\Fedora\ResourceTuple;
+use EWW\Dpf\Services\Mets\MetsSource;
 use EWW\Dpf\Services\Transformer\XSLTransformator;
 use Exception;
 use GuzzleHttp\Client;
@@ -100,6 +99,11 @@ class GetFileController extends ActionController
     private $clientConfigurationManager;
 
     /**
+     * @var MetsSource
+     */
+    private $metsSource;
+
+    /**
      * Secret key from settings to get access to inactive Fedora objects
      *
      * @var string
@@ -140,12 +144,15 @@ class GetFileController extends ActionController
      *
      * @param DocumentRepository $documentRepository
      * @param ClientConfigurationManager $clientConfigurationManager
+     * @param MetsSource $metsSource
      */
     public function __construct(
         DocumentRepository         $documentRepository,
-        ClientConfigurationManager $clientConfigurationManager)
+        ClientConfigurationManager $clientConfigurationManager,
+        MetsSource                 $metsSource)
     {
         parent::__construct();
+        $this->metsSource = $metsSource;
         $this->documentRepository = $documentRepository;
         $this->clientConfigurationManager = $clientConfigurationManager;
     }
@@ -181,48 +188,18 @@ class GetFileController extends ActionController
      */
     public function metsAction(string $qid, string $deliverInactive = ""): void
     {
-        $objectIdentifier = $this->resolveObjectIdentifier($qid);
-        if ($objectIdentifier !== null) {
-            $state = $this->getKitodoPublicationState($this->resourcePathFor($objectIdentifier));
-            if (!$this->canProceedWithState($state, $qid, $deliverInactive)) {
-                throw new ForbiddenException(sprintf("Access to requested document %s is not permitted", $qid), 403);
-            }
-            $uri = $this->metsUriFor($objectIdentifier);
-            try {
-                $response = (new Client())->get($uri);
-            } catch (GuzzleException $exception) {
-                throw new Exception($exception->getMessage(), $exception->getCode(), $exception);
-            }
-            $this->assertStatusOk($response, $uri);
-            $metsXml = $response->getBody()->getContents();
-            $this->assertMayView($metsXml, $qid, $deliverInactive);
-            $this->copyOrSetHeader($response,
-                'Content-Disposition',
-                'attachment; filename="' . str_replace([':'], "-", "$qid-mets.xml") . '"');
-            $this->copyOrSetHeader($response, 'Content-Type', 'application/mets+xml');
-            $this->copyOrSetHeader($response, 'Content-Length');
-            $this->response->setContent($metsXml);
-        } else {
-            $document = $this->documentRepository->findByIdentifier($qid);
-            if ($document === null) {
-                $msg = "Document not found";
-                $this->response->setStatus(404, $msg);
-                $this->response->setContent($msg);
-                return;
-            }
-            $state = $document->getRemoteState();
-            if (!$this->canProceedWithState($state, $qid, $deliverInactive)) {
-                throw new ForbiddenException(sprintf("Access to requested document %s is not permitted", $qid), 403);
-            }
-            $xml = (new XSLTransformator)->getTransformedOutputXML($document);
-            $this->assertMayView($xml, $qid, $deliverInactive);
-            $this->response->setHeader(
-                'Content-Disposition',
-                'attachment; filename="' . str_replace([':'], "-", "$qid-mets.xml") . '"');
-            $this->response->setHeader('Content-Type', 'application/mets+xml');
-            $this->response->setHeader('Content-Length', mb_strlen($xml));
-            $this->response->setContent($xml);
-        }
+        $metsXml = $this->metsSource->forDocument(
+            $qid,
+            $this->metsUriTemplate,
+            $this->isValidToken($deliverInactive, $qid)
+        );
+        $this->assertMayView($metsXml, $qid, $deliverInactive);
+        $this->response->setHeader(
+            'Content-Disposition',
+            'attachment; filename="' . str_replace([':'], "-", "$qid-mets.xml") . '"');
+        $this->response->setHeader('Content-Type', 'application/mets+xml');
+        $this->response->setHeader('Content-Length', (string)strlen($metsXml));
+        $this->response->setContent($metsXml);
     }
 
     public function previewAction(string $qid, string $deliverInactive = ""): void
@@ -244,131 +221,6 @@ class GetFileController extends ActionController
         $this->response->setHeader('Content-Type', 'application/mets+xml');
         $this->response->setHeader('Content-Length', mb_strlen($xml));
         $this->response->setContent($xml);
-    }
-
-    /**
-     * Resolves a request qid to the Fedora objectIdentifier a remote action
-     * must actually use to build request paths against Fedora/the METS
-     * dissemination service. Returns null when the document is local (i.e.
-     * not remote), so a single DB/ES lookup serves both the isRemote check
-     * and the objectIdentifier resolution previously done separately.
-     *
-     * findByIdentifier() already accepts either a process number (e.g.
-     * `UBL-25-667`) or an objectIdentifier (e.g. `qucosa-99227`), but Fedora
-     * containers are only ever keyed by objectIdentifier. For freshly
-     * created UBL documents these two happen to be the same string
-     * (DocumentStorage::ingest() sets objectIdentifier = strtolower(process
-     * number)), which is why passing a process number appeared to work -
-     * but for any migrated document, where the two differ, using the raw
-     * qid as a Fedora path 404s even though the state/embargo checks above
-     * resolve it correctly via the DB.
-     *
-     * @param string $qid Request identifier (process number or objectIdentifier)
-     * @return string|null The Fedora objectIdentifier to use for path building, or null if local
-     */
-    private function resolveObjectIdentifier(string $qid): ?string
-    {
-        $document = $this->documentRepository->findByIdentifier($qid);
-        if ($document !== null) {
-            return $document->getObjectIdentifier() ?: null;
-        }
-        // Not in DB — migrated documents have no DB row at all, so check the
-        // public ES index before falling back.
-        $resolved = $this->resolveViaPublicIndex($qid);
-        if ($resolved !== null) {
-            return $resolved;
-        }
-        // Not in DB or public index — fall back: numeric = local UID, anything else = remote Fedora PID
-        return Identifier::isUid($qid) ? null : $qid;
-    }
-
-    /**
-     * Resolves a process-number qid to its Fedora objectIdentifier via the
-     * public ES index, for documents that have no local DB row at all
-     * (migrated documents — see resolveObjectIdentifier()'s docblock).
-     * DB-only lookups miss these entirely, which is what let a colliding
-     * local test document win by default (see #processNumber collision
-     * fix, 2026-08-24).
-     *
-     * @return string|null The objectIdentifier, or null if qid isn't a
-     *   process number, nothing matched, or the index is unreachable.
-     */
-    private function resolveViaPublicIndex(string $qid): ?string
-    {
-        if (!Identifier::isProcessNumber($qid)) {
-            return null;
-        }
-        try {
-            $es = GeneralUtility::makeInstance(PublicElasticSearch::class);
-            $result = $es->search([
-                'body' => [
-                    'query' => ['term' => ['process_number' => $qid]],
-                    'size'  => 1,
-                ],
-            ]);
-        } catch (Throwable $e) {
-            return null;
-        }
-        return $result['hits']['hits'][0]['_source']['objectIdentifier'] ?? null;
-    }
-
-    /**
-     * Obtain the Kitodo.Publication state of a remote resource.
-     *
-     * @param string $uri Remote Kitodo.Publication resource URI
-     * @return string Document workflow state
-     */
-    private function getKitodoPublicationState(string $uri): string
-    {
-        $client = $this->getAuthenticatedFedoraClient();
-        $response = $client->get($uri, [
-            'headers' => [
-                'Accept' => 'application/ld+json'
-            ]
-        ]);
-
-        $remoteState = ResourceTuple::create($response->getBody()->getContents())->getValue('kp:state');
-        if ($remoteState == NULL) {
-            throw new Exception("Failed to read state property from remote resource `$uri`");
-        }
-        return $remoteState;
-    }
-
-    /**
-     * Returns a ready-to-use authenticated Fedora HTTP client
-     * configured with host and REST endpoint base URI.
-     *
-     * @return Client Configured HTTP client.
-     */
-    protected function getAuthenticatedFedoraClient(): Client
-    {
-        $cfgm = $this->clientConfigurationManager;
-        $host = $cfgm->getFedoraHost();
-        $endpoint = $cfgm->getFedoraEndpoint();
-        // FIXME Make URI scheme configurable
-        return new Client([
-            'base_uri' => "http://$host/$endpoint/",
-            'auth' => [$cfgm->getFedoraUser(), $cfgm->getFedoraPassword()]
-        ]);
-    }
-
-    /**
-     * Return Fedora path to access a resource and it's attachment.
-     *
-     * @param string $qid Kitodo.Publication resource ID
-     * @param string|null $attachment (Optional) Attachment ID
-     * @return string Relative path to access the Fedora resource
-     */
-    private function resourcePathFor(string $qid, string $attachment = null): string
-    {
-        $root = $this->clientConfigurationManager->getFedoraRootContainer();
-        // FIXME Make URI scheme configurable
-        // Encode, because an identifier with a colon is read as host and port
-        $resourceUri = "$root/" . rawurlencode($qid);
-        if ($attachment !== null && $attachment !== '') {
-            $resourceUri .= '/' . rawurlencode($attachment);
-        }
-        return $resourceUri;
     }
 
     /**
@@ -508,13 +360,7 @@ class GetFileController extends ActionController
     protected function fetchMetsXml(string $objectIdentifier): string
     {
         $uri = str_replace('$pid', rawurlencode($objectIdentifier), $this->metsAccessCheckUriTemplate);
-        try {
-            $response = (new Client())->get($uri);
-        } catch (GuzzleException $exception) {
-            throw new Exception($exception->getMessage(), $exception->getCode(), $exception);
-        }
-        $this->assertStatusOk($response, $uri);
-        return $response->getBody()->getContents();
+        return $this->metsSource->load($uri, $objectIdentifier);
     }
 
     /**
@@ -580,12 +426,12 @@ class GetFileController extends ActionController
      */
     public function zipAction(string $qid): StreamInterface
     {
-        $objectIdentifier = $this->resolveObjectIdentifier($qid);
+        $objectIdentifier = $this->metsSource->resolveObjectIdentifier($qid);
         if ($objectIdentifier === null) {
             throw new Exception("ZIP method not allowed for local documents", 405);
         }
 
-        $state = $this->getKitodoPublicationState($this->resourcePathFor($objectIdentifier));
+        $state = $this->metsSource->state($objectIdentifier);
         if (!$this->canProceedWithStateForFileDelivery($state, $qid)) {
             throw new ForbiddenException(sprintf("Access to requested document %s is not permitted", $qid), 403);
         }
@@ -621,36 +467,8 @@ class GetFileController extends ActionController
      */
     public function dataCiteAction(string $qid): void
     {
-        $objectIdentifier = $this->resolveObjectIdentifier($qid);
-        if ($objectIdentifier !== null) {
-            $state = $this->getKitodoPublicationState($this->resourcePathFor($objectIdentifier));
-            if (!$this->canProceedWithState($state, $qid)) {
-                throw new ForbiddenException(sprintf("Access to requested document %s is not permitted", $qid), 403);
-            }
-            $uri = $this->metsUriFor($objectIdentifier);
-            try {
-                $response = (new Client())->get($uri);
-            } catch (GuzzleException $exception) {
-                throw new Exception($exception->getMessage(), $exception->getCode());
-            }
-            $this->assertStatusOk($response, $uri);
-            $metsXml = $response->getBody()->getContents();
-            $this->assertMayView($metsXml, $qid);
-        } else {
-            $document = $this->documentRepository->findByIdentifier($qid);
-            if ($document === null) {
-                $msg = "Document not found";
-                $this->response->setStatus(404, $msg);
-                $this->response->setContent($msg);
-                return;
-            }
-            $state = $document->getRemoteState();
-            if (!$this->canProceedWithState($state, $qid)) {
-                throw new ForbiddenException(sprintf("Access to requested document %s is not permitted", $qid), 403);
-            }
-            $metsXml = (new XSLTransformator)->getTransformedOutputXML($document);
-            $this->assertMayView($metsXml, $qid);
-        }
+        $metsXml = $this->metsSource->forDocument($qid, $this->metsUriTemplate, false);
+        $this->assertMayView($metsXml, $qid);
 
         $dataCiteXml = DataCiteXml::convertFromMetsXml($metsXml);
         $dom = new DOMDocument('1.0', 'UTF-8');
@@ -697,9 +515,9 @@ class GetFileController extends ActionController
      */
     public function attachmentAction(string $qid, string $attachment, string $deliverInactive = ""): void
     {
-        $objectIdentifier = $this->resolveObjectIdentifier($qid);
+        $objectIdentifier = $this->metsSource->resolveObjectIdentifier($qid);
         if ($objectIdentifier !== null) {
-            $state = $this->getKitodoPublicationState($this->resourcePathFor($objectIdentifier));
+            $state = $this->metsSource->state($objectIdentifier);
             if (!$this->canProceedWithStateForFileDelivery($state, $qid, $deliverInactive)) {
                 throw new ForbiddenException(sprintf("Access to requested document %s is not permitted", $qid), 403);
             }
@@ -745,7 +563,7 @@ class GetFileController extends ActionController
      */
     private function deliverRemoteFile(string $objectIdentifier, string $qid, string $attachment, string $metsXml): void
     {
-        $resourceUri = $this->resourcePathFor($objectIdentifier, $attachment);
+        $resourceUri = $this->metsSource->resourcePath($objectIdentifier, $attachment);
         // nginx sets DPF_ACCEL_PREFIX if it can send the file, so that the PHP worker is free
         $host = (string)$this->clientConfigurationManager->getFedoraHost();
         $endpoint = $this->clientConfigurationManager->getFedoraEndpoint();
@@ -758,7 +576,7 @@ class GetFileController extends ActionController
         if ($accelPath !== '') {
             $method = 'HEAD'; // nginx gets the content, only the headers are needed here
         }
-        $client = $this->getAuthenticatedFedoraClient();
+        $client = $this->metsSource->fedoraClient();
         try {
             $response = $client->request($method, $resourceUri);
         } catch (GuzzleException $exception) {

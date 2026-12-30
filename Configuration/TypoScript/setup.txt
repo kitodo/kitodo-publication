@@ -231,6 +231,7 @@ plugin.tx_dpf {
 
         api {
             deliverInactiveSecretKey = {$plugin.tx_dpf.settings.api.deliverInactiveSecretKey}
+            metsDisseminationUri = {$plugin.tx_dpf.settings.api.metsDisseminationUri}
         }
 
         doiBaseUri = https://doi.org/

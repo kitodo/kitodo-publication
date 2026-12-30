@@ -181,6 +181,8 @@ plugin.tx_dpf {
         api {
             # cat=plugin.tx_dpf/api; type=string; label=Secret key for delivering inactive documents via API
             deliverInactiveSecretKey = CHANGE-ME-IN-SITE-TEMPLATE
+            # cat=plugin.tx_dpf/api; type=string; label=Address of the METS service for landing pages, $pid is the document
+            metsDisseminationUri =
         }
 
         fisApi {

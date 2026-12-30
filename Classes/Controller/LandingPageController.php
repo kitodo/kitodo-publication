@@ -50,39 +50,27 @@ class LandingPageController extends ActionController
             return;
         }
 
-        $apiPid = (int)($this->settings['apiPid'] ?? 0);
-        $cPid   = (int)($this->settings['pages'] ?? 0);
-
-        $additionalParams = '&tx_dpf_getfile[qid]=' . rawurlencode($qid) . '&tx_dpf_getfile[action]=mets';
+        $cPid = (int)($this->settings['pages'] ?? 0);
 
         $token = '';
         if ($this->request->hasArgument('deliverInactive')) {
             $token = (string)$this->request->getArgument('deliverInactive');
-            if (!empty($token)) {
-                $additionalParams .= '&tx_dpf_getfile[deliverInactive]=' . rawurlencode($token);
-            }
         }
+        $validToken = $this->hasValidPreviewToken($qid, $token);
 
         /** @var ContentObjectRenderer $cObj */
         $cObj = GeneralUtility::makeInstance(ContentObjectRenderer::class);
-        $metsUrl = $cObj->typoLink_URL([
-            'parameter'        => $apiPid,
-            'additionalParams' => $additionalParams,
-            'forceAbsoluteUrl' => true,
-            'useCacheHash'     => 0,
-        ]);
 
-        $doc = MetsDocument::getInstance($metsUrl);
+        $doc = MetsDocument::forPage($qid, $this->settings, $validToken);
 
         if ($doc === null || !$doc->ready) {
             // 404 for an unknown id, 503 for an outage, so a crawler keeps the page through a passing error.
-            $this->showNoDocument(MetsDocument::getLoadFailureStatus($metsUrl) ?: 503);
+            $this->showNoDocument(MetsDocument::getLoadFailureStatus(MetsDocument::pageKey($qid)) ?: 503);
             return;
         }
 
         // Outside the fulltext collection only internal clients and preview links get a page.
-        $fulltext   = CollectionAccess::isFulltext($doc->mets);
-        $validToken = $this->hasValidPreviewToken($qid, $token);
+        $fulltext = CollectionAccess::isFulltext($doc->mets);
         if (!CollectionAccess::mayView($fulltext, CollectionAccess::currentClientIsInternal(), $validToken)) {
             $this->showNoDocument(404);
             return;

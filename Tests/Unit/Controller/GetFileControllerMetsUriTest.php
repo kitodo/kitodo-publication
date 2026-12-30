@@ -4,6 +4,9 @@ namespace EWW\Dpf\Tests\Unit\Controller;
 use EWW\Dpf\Configuration\ClientConfigurationManager;
 use EWW\Dpf\Controller\GetFileController;
 use EWW\Dpf\Domain\Repository\DocumentRepository;
+use EWW\Dpf\Services\Mets\MetsCache;
+use EWW\Dpf\Services\Mets\MetsSource;
+use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use ReflectionProperty;
@@ -78,9 +81,13 @@ class GetFileControllerMetsUriTest extends TestCase
 
     private function controller(array $settings): GetFileController
     {
+        $repository = $this->createMock(DocumentRepository::class);
+        $configuration = $this->createMock(ClientConfigurationManager::class);
+        $cache = new MetsCache($this->createMock(FrontendInterface::class));
         $controller = new GetFileController(
-            $this->createMock(DocumentRepository::class),
-            $this->createMock(ClientConfigurationManager::class)
+            $repository,
+            $configuration,
+            new MetsSource($repository, $configuration, $cache)
         );
         $request = $this->createMock(Request::class);
         $request->method('getControllerActionName')->willReturn('attachment');

@@ -4,6 +4,7 @@ namespace EWW\Dpf\Tests\Unit\Controller;
 use EWW\Dpf\Configuration\ClientConfigurationManager;
 use EWW\Dpf\Controller\GetFileController;
 use EWW\Dpf\Domain\Repository\DocumentRepository;
+use EWW\Dpf\Services\Mets\MetsSource;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use ReflectionProperty;
@@ -65,7 +66,8 @@ class GetFileControllerIdentifierTest extends TestCase
     {
         $controller = new GetFileController(
             $this->createMock(DocumentRepository::class),
-            $this->createMock(ClientConfigurationManager::class)
+            $this->createMock(ClientConfigurationManager::class),
+            $this->createMock(MetsSource::class)
         );
         $request = $this->createMock(Request::class);
         $request->method('getControllerActionName')->willReturn($action);

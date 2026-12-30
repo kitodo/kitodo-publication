@@ -22,6 +22,7 @@ use EWW\Dpf\Domain\Model\Document;
 use EWW\Dpf\Domain\Model\File;
 use EWW\Dpf\Domain\Workflow\DocumentWorkflow;
 use EWW\Dpf\Services\Api\InternalFormat;
+use EWW\Dpf\Services\Mets\MetsCache;
 use EWW\Dpf\Services\Storage\Exception\ConnectionException;
 use EWW\Dpf\Services\Storage\Exception\IngestDocumentException;
 use EWW\Dpf\Services\Storage\Exception\RetrieveDocumentException;
@@ -182,6 +183,7 @@ class DocumentStorage
             unlink($tmpFilePath);
 
             $this->fedoraTransaction->commit($transactionUri);
+            GeneralUtility::makeInstance(MetsCache::class)->clearFor([$containerId, (string)$processNumber], $transformedXml);
 
             $containerTuple = $this->fedoraTransaction->getResourceTuple(null, $containerId);
             $repositoryLastModified = $containerTuple->getValue('fedora:lastModified');
@@ -362,6 +364,7 @@ class DocumentStorage
             $this->documentRepository->update($document);
 
             $this->fedoraTransaction->commit($transactionUri);
+            GeneralUtility::makeInstance(MetsCache::class)->clearFor([$containerId, (string)$processNumber], $transformedXml);
         } catch (FedoraException $fedoraException) {
             $this->logger->warning(
                 'Error while updating document "' . $document->getProcessNumber() . '". ' .

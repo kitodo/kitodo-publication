@@ -7,6 +7,8 @@ use EWW\Dpf\Domain\Model\Document;
 use EWW\Dpf\Domain\Repository\DocumentRepository;
 use EWW\Dpf\Domain\Workflow\DocumentWorkflow;
 use EWW\Dpf\Services\ElasticSearch\PublicElasticSearch;
+use EWW\Dpf\Services\Mets\MetsCache;
+use EWW\Dpf\Services\Mets\MetsSource;
 use GuzzleHttp\Psr7\Uri;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
@@ -56,7 +58,11 @@ class GetFileControllerTest extends TestCase
 
         $clientConfigurationManager = $this->createMock(ClientConfigurationManager::class);
 
-        return new GetFileController($documentRepository, $clientConfigurationManager);
+        return new GetFileController(
+            $documentRepository,
+            $clientConfigurationManager,
+            new MetsSource($documentRepository, $clientConfigurationManager, new MetsCache())
+        );
     }
 
     private function makeDocument(bool $activeEmbargo, string $objectIdentifier = ''): Document
@@ -69,9 +75,9 @@ class GetFileControllerTest extends TestCase
 
     private function callResolveObjectIdentifier(GetFileController $controller, string $qid): ?string
     {
-        $method = new ReflectionMethod(GetFileController::class, 'resolveObjectIdentifier');
-        $method->setAccessible(true);
-        return $method->invoke($controller, $qid);
+        $property = new \ReflectionProperty(GetFileController::class, 'metsSource');
+        $property->setAccessible(true);
+        return $property->getValue($controller)->resolveObjectIdentifier($qid);
     }
 
     /**
@@ -263,11 +269,13 @@ class GetFileControllerTest extends TestCase
     {
         $clientConfigurationManager = $this->createMock(ClientConfigurationManager::class);
         $clientConfigurationManager->method('getFedoraRootContainer')->willReturn('qucosa');
-        $controller = new GetFileController($this->createMock(DocumentRepository::class), $clientConfigurationManager);
-        $method = new ReflectionMethod(GetFileController::class, 'resourcePathFor');
-        $method->setAccessible(true);
+        $source = new MetsSource(
+            $this->createMock(DocumentRepository::class),
+            $clientConfigurationManager,
+            new MetsCache()
+        );
 
-        $path = $method->invoke($controller, $qid, $attachment);
+        $path = $source->resourcePath($qid, $attachment);
 
         $this->assertSame($expected, $path);
         $this->assertSame($expected, (string)new Uri($path));
