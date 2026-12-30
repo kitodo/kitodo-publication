@@ -23,6 +23,7 @@ use EWW\Dpf\Security\CollectionAccess;
 use EWW\Dpf\Security\PreviewToken;
 use EWW\Dpf\Domain\Repository\DocumentRepository;
 use EWW\Dpf\Domain\Workflow\DocumentWorkflow;
+use EWW\Dpf\Helper\AccelRedirect;
 use EWW\Dpf\Helper\DataCiteXml;
 use EWW\Dpf\Services\ElasticSearch\PublicElasticSearch;
 use EWW\Dpf\Services\FilenameGenerator;
@@ -329,7 +330,7 @@ class GetFileController extends ActionController
      *
      * @return Client Configured HTTP client.
      */
-    private function getAuthenticatedFedoraClient(): Client
+    protected function getAuthenticatedFedoraClient(): Client
     {
         $cfgm = $this->clientConfigurationManager;
         $host = $cfgm->getFedoraHost();
@@ -494,7 +495,7 @@ class GetFileController extends ActionController
      * @return string METS XML
      * @throws Exception If the service does not answer with status 200
      */
-    private function fetchMetsXml(string $objectIdentifier): string
+    protected function fetchMetsXml(string $objectIdentifier): string
     {
         $uri = $this->metsUriFor($objectIdentifier);
         try {
@@ -695,22 +696,7 @@ class GetFileController extends ActionController
             $metsXml = $this->fetchMetsXml($objectIdentifier);
             $this->assertMayView($metsXml, $qid, $deliverInactive);
             $this->assertMayDownload($metsXml, $qid, $attachment, $deliverInactive);
-            $resourceUri = $this->resourcePathFor($objectIdentifier, $attachment);
-            $client = $this->getAuthenticatedFedoraClient();
-            try {
-                $response = ($client)->get($resourceUri);
-            } catch (GuzzleException $exception) {
-                throw new Exception($exception->getMessage(), $exception->getCode(), $exception);
-            }
-            $this->assertStatusOk($response, $resourceUri);
-            $this->copyOrSetHeader($response,
-                'Content-Disposition',
-                'attachment; filename="' . str_replace([':'], "-", "$qid-$attachment.bin") . '"');
-            $this->copyOrSetHeader($response, 'Content-Type');
-            $this->overrideFilenameFromMets($objectIdentifier, $response->getHeaderLine('Content-Type'));
-            $this->copyOrSetHeader($response, 'Content-Length');
-            // FIXME This calls StreamInterface::__toString(). Is it buffering?
-            $this->response->setContent($response->getBody());
+            $this->deliverRemoteFile($objectIdentifier, $qid, $attachment, $metsXml);
         } else {
             if (!$this->isValidToken($deliverInactive, $qid)) {
                 throw new ForbiddenException("Access is not permitted", 403);
@@ -736,6 +722,51 @@ class GetFileController extends ActionController
             // FIXME This calls StreamInterface::__toString(). Is it buffering?
             $this->response->setContent($stream);
         }
+    }
+
+    /**
+     * Send a file from Fedora. The access checks must be done before.
+     *
+     * @param string $objectIdentifier Fedora object identifier
+     * @param string $qid Requested identifier, used for the fallback file name
+     * @param string $attachment Attachment ID
+     * @param string $metsXml METS of the document
+     * @throws Exception If Fedora does not deliver the file
+     */
+    private function deliverRemoteFile(string $objectIdentifier, string $qid, string $attachment, string $metsXml): void
+    {
+        $resourceUri = $this->resourcePathFor($objectIdentifier, $attachment);
+        // nginx sets DPF_ACCEL_PREFIX if it can send the file, so that the PHP worker is free
+        $host = (string)$this->clientConfigurationManager->getFedoraHost();
+        $endpoint = $this->clientConfigurationManager->getFedoraEndpoint();
+        $accelPath = AccelRedirect::path(
+            "http://$host/$endpoint/$resourceUri",
+            (string)($_SERVER['DPF_ACCEL_PREFIX'] ?? ''),
+            $host
+        );
+        $method = 'GET';
+        if ($accelPath !== '') {
+            $method = 'HEAD'; // nginx gets the content, only the headers are needed here
+        }
+        $client = $this->getAuthenticatedFedoraClient();
+        try {
+            $response = $client->request($method, $resourceUri);
+        } catch (GuzzleException $exception) {
+            throw new Exception($exception->getMessage(), $exception->getCode(), $exception);
+        }
+        $this->assertStatusOk($response, $resourceUri);
+        $this->copyOrSetHeader($response,
+            'Content-Disposition',
+            'attachment; filename="' . str_replace([':'], "-", "$qid-$attachment.bin") . '"');
+        $this->copyOrSetHeader($response, 'Content-Type');
+        $this->overrideFilenameFromMets($metsXml, $response->getHeaderLine('Content-Type'));
+        if ($accelPath !== '') {
+            $this->response->setHeader('X-Accel-Redirect', $accelPath);
+            return;
+        }
+        $this->copyOrSetHeader($response, 'Content-Length');
+        // FIXME This calls StreamInterface::__toString(). Is it buffering?
+        $this->response->setContent($response->getBody());
     }
 
     /**
@@ -772,13 +803,12 @@ class GetFileController extends ActionController
      * The file position is unknown for Fedora objects, so every file gets the name of the first one.
      * Any failure keeps the header that was already set.
      *
-     * @param string $objectIdentifier Fedora object identifier
+     * @param string $metsXml METS of the document
      * @param string $mimeType MIME type of the attachment
      */
-    private function overrideFilenameFromMets(string $objectIdentifier, string $mimeType): void
+    private function overrideFilenameFromMets(string $metsXml, string $mimeType): void
     {
         try {
-            $metsXml = (new Client())->get($this->metsUriFor($objectIdentifier))->getBody()->getContents();
             $filename = (new FilenameGenerator())->generate(
                 $metsXml,
                 $metsXml,
