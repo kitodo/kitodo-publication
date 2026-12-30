@@ -114,6 +114,16 @@ class GetFileController extends ActionController
      * @var string
      */
     private $metsUriTemplate;
+
+    /**
+     * URI template of the METS that is only used to check the access to a file.
+     *
+     * `$pid` gets replaced by the requested identifier.
+     *
+     * @var string
+     */
+    private $metsAccessCheckUriTemplate;
+
     /**
      * URI template of the METS dissemination service.
      *
@@ -489,7 +499,7 @@ class GetFileController extends ActionController
     }
 
     /**
-     * Fetch the METS of a remote document from the METS dissemination service.
+     * Fetch the METS that decides about the access to the files of a remote document.
      *
      * @param string $objectIdentifier Fedora object identifier
      * @return string METS XML
@@ -497,7 +507,7 @@ class GetFileController extends ActionController
      */
     protected function fetchMetsXml(string $objectIdentifier): string
     {
-        $uri = $this->metsUriFor($objectIdentifier);
+        $uri = str_replace('$pid', rawurlencode($objectIdentifier), $this->metsAccessCheckUriTemplate);
         try {
             $response = (new Client())->get($uri);
         } catch (GuzzleException $exception) {
@@ -892,6 +902,10 @@ class GetFileController extends ActionController
             $this->secretKey = $this->settings['api']['deliverInactiveSecretKey'];
             $this->metsUriTemplate = $this->settings['api']['metsDisseminationUri'];
             $this->zipUriTemplate = $this->settings['api']['zipDisseminationUri'];
+            $this->metsAccessCheckUriTemplate = $this->metsUriTemplate;
+            if (!empty($this->settings['api']['metsAccessCheckUri'])) {
+                $this->metsAccessCheckUriTemplate = $this->settings['api']['metsAccessCheckUri'];
+            }
         }
 
         if (empty($this->secretKey) || $this->secretKey === 'CHANGE-ME-IN-SITE-TEMPLATE') {

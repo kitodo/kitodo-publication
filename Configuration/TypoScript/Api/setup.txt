@@ -16,6 +16,7 @@ api {
 plugin.tx_dpf.settings.api {
     allowedHosts = {$plugin.tx_dpf.settings.api.allowedHosts}
     metsDisseminationUri = {$plugin.tx_dpf.settings.api.metsDisseminationUri}
+    metsAccessCheckUri = {$plugin.tx_dpf.settings.api.metsAccessCheckUri}
     zipDisseminationUri = {$plugin.tx_dpf.settings.api.zipDisseminationUri}
 }
 

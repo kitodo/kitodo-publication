@@ -5,6 +5,9 @@ plugin.tx_dpf.settings.api {
     # cat=plugin.tx_dpf/api; type=string; label=METS dissemination URI: Format string. Use $pid as identifier placeholder.
     metsDisseminationUri = http://localhost:8080/mets?pid=$pid
 
+    # cat=plugin.tx_dpf/api; type=string; label=METS URI for access checks: Format string. Use $pid as identifier placeholder. Must read the same repository as the METS dissemination URI, but does not need data of related documents. Empty: use the METS dissemination URI.
+    metsAccessCheckUri =
+
     # cat=plugin.tx_dpf/api; type=string; label=ZIP dissemination URI: Format string. Use $metsUri as METS dissemination placeholder.
     zipDisseminationUri = http://localhost:8080/zip?xmdpfilter=true&metsurl=$metsUri
 }
