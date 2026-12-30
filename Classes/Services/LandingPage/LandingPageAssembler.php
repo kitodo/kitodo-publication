@@ -17,6 +17,7 @@ namespace EWW\Dpf\Services\LandingPage;
 
 use EWW\Dpf\Common\MetsDocument;
 use EWW\Dpf\Security\CollectionAccess;
+use EWW\Dpf\Services\ElasticSearch\PublicElasticSearch;
 use EWW\Dpf\Services\Metadata\MetadataMappingRepository;
 use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
@@ -43,6 +44,9 @@ use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
  */
 class LandingPageAssembler
 {
+    /** @var PublicElasticSearch|null */
+    private $publicIndex;
+
     /**
      * Doctypes whose tx_dpf_metadata "Quellenangabe" wrap row (e.g.
      * "Zeitschrift", "Konferenzband") embeds the host link via {field:host_url}
@@ -1184,7 +1188,7 @@ class LandingPageAssembler
     private function resolveTitleFromPublicIndex(string $type, string $docId): array
     {
         try {
-            $index = GeneralUtility::makeInstance(\EWW\Dpf\Services\ElasticSearch\PublicElasticSearch::class);
+            $index = $this->publicIndex();
 
             if ($type === 'local') {
                 $doc = $index->getDocument(strtolower($docId));
@@ -1220,13 +1224,24 @@ class LandingPageAssembler
     }
 
     /**
+     * One client for all lookups of the page, because each client keeps its connections open.
+     */
+    private function publicIndex(): PublicElasticSearch
+    {
+        if ($this->publicIndex === null) {
+            $this->publicIndex = GeneralUtility::makeInstance(PublicElasticSearch::class);
+        }
+        return $this->publicIndex;
+    }
+
+    /**
      * #2051: the issue designation of a journal's child issue, e.g. "5,1 (2025)". The journal's
      * constituent stub has none, but the child's public index document does. Never throws.
      */
     private function resolveVolumeFromPublicIndex(string $docId): string
     {
         try {
-            $index = GeneralUtility::makeInstance(\EWW\Dpf\Services\ElasticSearch\PublicElasticSearch::class);
+            $index = $this->publicIndex();
             $doc = $index->getDocument(strtolower($docId));
             return (string)($doc['_source']['volume'] ?? '');
         } catch (\Throwable $e) {
@@ -1427,7 +1442,7 @@ class LandingPageAssembler
         $none = ['isEmbargoed' => false, 'embargoDate' => '', 'isSecondaryPublication' => false];
 
         try {
-            $index = GeneralUtility::makeInstance(\EWW\Dpf\Services\ElasticSearch\PublicElasticSearch::class);
+            $index = $this->publicIndex();
             $document = $index->getDocument(strtolower($qid));
             $embargoDate = (string)($document['_source']['embargoDate'] ?? '');
             $collections = (array)($document['_source']['collections'] ?? []);
