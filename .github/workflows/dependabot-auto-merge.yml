@@ -26,8 +26,17 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
 
+      - name: Run PHPStan
+        run: vendor/bin/phpstan analyse --error-format=github --no-progress
+
+      - name: Download PHPUnit
+        run: |
+          curl -fsSL --proto '=https' --tlsv1.2 \
+            https://phar.phpunit.de/phpunit-9.6.22.phar -o phpunit.phar
+          echo "9618d52015c9b06b4979a8e481ca9567be6be20e711e98926c61378a400e1f2e  phpunit.phar" | sha256sum -c -
+
       - name: Run PHPUnit
-        run: vendor/bin/phpunit
+        run: php phpunit.phar
 
   auto-merge:
     needs: test
