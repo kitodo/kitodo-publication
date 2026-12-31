@@ -16,8 +16,10 @@ namespace EWW\Dpf\Tests\Unit\Services\LandingPage;
  */
 
 use EWW\Dpf\Common\MetsDocument;
+use EWW\Dpf\Services\LandingPage\DocumentTitleProvider;
 use EWW\Dpf\Services\LandingPage\LandingPageAssembler;
 use Nimut\TestingFramework\TestCase\UnitTestCase;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 class LandingPageAssemblerTest extends UnitTestCase
 {
@@ -595,8 +597,8 @@ XML;
 
     public function testMetaTagsTakeMainTitleFromModsAndSetPageTitle()
     {
-        $GLOBALS['TSFE'] = new \stdClass();
-        $GLOBALS['TSFE']->page = ['title' => 'Landing Page'];
+        $titleProvider = new DocumentTitleProvider();
+        GeneralUtility::setSingletonInstance(DocumentTitleProvider::class, $titleProvider);
         $doc = MetsDocument::fromXmlString($this->titleXml(
             '<mods:titleInfo type="translated"><mods:title>Translated</mods:title></mods:titleInfo>'
             . '<mods:titleInfo><mods:nonSort>Die</mods:nonSort><mods:title>Wundinfektion</mods:title></mods:titleInfo>'
@@ -605,19 +607,19 @@ XML;
         $tags = (new LandingPageAssembler())->getMetaTags($doc, [], []);
 
         $this->assertSame(['Die Wundinfektion'], $tags['citation_title']);
-        $this->assertSame('Die Wundinfektion', $GLOBALS['TSFE']->page['title']);
+        $this->assertSame('Die Wundinfektion', $titleProvider->getTitle());
     }
 
     public function testMetaTagsWithoutMainTitleKeepPageTitle()
     {
-        $GLOBALS['TSFE'] = new \stdClass();
-        $GLOBALS['TSFE']->page = ['title' => 'Landing Page'];
+        $titleProvider = new DocumentTitleProvider();
+        GeneralUtility::setSingletonInstance(DocumentTitleProvider::class, $titleProvider);
         $doc = MetsDocument::fromXmlString($this->titleXml(''));
 
         $tags = (new LandingPageAssembler())->getMetaTags($doc, [], []);
 
         $this->assertArrayNotHasKey('citation_title', $tags);
-        $this->assertSame('Landing Page', $GLOBALS['TSFE']->page['title']);
+        $this->assertSame('', $titleProvider->getTitle());
     }
 
     public function testCanonicalRecordIdIsLowerCase()

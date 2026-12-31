@@ -919,7 +919,7 @@ class LandingPageAssembler
         $title = $this->getMainTitle($doc);
         if ($title !== '') {
             $out['citation_title'][] = $title;
-            $GLOBALS['TSFE']->page['title'] = $title;
+            GeneralUtility::makeInstance(DocumentTitleProvider::class)->setTitle($title);
         }
 
         $this->addModsFallbackMetaTags($doc, $out, $lang);

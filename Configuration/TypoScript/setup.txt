@@ -10,6 +10,12 @@
 #
 # The TYPO3 project - inspiring people to share!
 # -------------------------------------------------------------------
+# Title of the document on the landing page, empty on all other pages
+config.pageTitleProviders.dpfDocument {
+	provider = EWW\Dpf\Services\LandingPage\DocumentTitleProvider
+	before = altPageTitle, record
+}
+
 config.tx_extbase {
 	persistence {
 		classes {
