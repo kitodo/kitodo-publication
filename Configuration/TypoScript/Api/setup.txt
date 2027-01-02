@@ -20,8 +20,13 @@ plugin.tx_dpf.settings.api {
     zipDisseminationUri = {$plugin.tx_dpf.settings.api.zipDisseminationUri}
 }
 
+# METS contains the name and email address of the submitter
+[ip("{$plugin.tx_dpf.settings.api.allowedIps}")]
+plugin.tx_dpf_getfile.settings.allowedActions.1 = mets
+[end]
+
+# Actions which are always allowed, preview checks its own token
 plugin.tx_dpf_getfile.settings.allowedActions {
-    1 = mets
     2 = preview
     3 = dataCite
     4 = attachment

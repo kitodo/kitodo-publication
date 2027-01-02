@@ -2,6 +2,9 @@ plugin.tx_dpf.settings.api {
     # cat=plugin.tx_dpf/api; type=string; label=Comma separated list of hosts allowed to access internal actions
     allowedHosts = localhost
 
+    # cat=plugin.tx_dpf/api; type=string; label=Comma separated list of IP addresses and ranges that may request METS. The server needs its own address here.
+    allowedIps = 127.0.0.1,::1
+
     # cat=plugin.tx_dpf/api; type=string; label=METS dissemination URI: Format string. Use $pid as identifier placeholder.
     metsDisseminationUri = http://localhost:8080/mets?pid=$pid
 
