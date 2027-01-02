@@ -312,7 +312,17 @@ class LandingPageAssembler
             }
         } while (!empty($local[$indexName]));
 
-        return $parsedValue;
+        return self::dropLeadingLineBreaks($parsedValue);
+    }
+
+    /**
+     * Removes line breaks at the start of an entry. The wrap of a host entry
+     * ("Sammelband", "Zeitschrift") prints a break after the title even when
+     * the host has no title, which left an empty first line.
+     */
+    public static function dropLeadingLineBreaks(string $html): string
+    {
+        return (string) preg_replace('~(<dd[^>]*>)(?:\s*<br\s*/?>)+~', '$1', $html);
     }
 
     /**

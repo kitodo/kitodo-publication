@@ -1575,4 +1575,25 @@ XML;
             'no prefix' => ['', '', 'xmlns'],
         ];
     }
+
+    /**
+     * A collected volume without a title starts its entry with the line break
+     * that follows the title.
+     */
+    public function testLineBreaksAtTheStartOfAnEntryAreDropped()
+    {
+        $this->assertSame(
+            '<dd>Verlag: Akad.-Verl. <br />Erscheinungsort: Berlin <br /></dd>',
+            LandingPageAssembler::dropLeadingLineBreaks(
+                '<dd><br />Verlag: Akad.-Verl. <br />Erscheinungsort: Berlin <br /></dd>'
+            )
+        );
+        $this->assertSame(
+            '<dd class="a">ISSN: 1</dd><dd>ISSN: 2</dd>',
+            LandingPageAssembler::dropLeadingLineBreaks('<dd class="a"> <br /><br>ISSN: 1</dd><dd><br/>ISSN: 2</dd>')
+        );
+
+        $titled = '<dd><a href="/x">Titel</a><br />Verlag: V <br /></dd>';
+        $this->assertSame($titled, LandingPageAssembler::dropLeadingLineBreaks($titled));
+    }
 }
