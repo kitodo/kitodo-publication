@@ -24,6 +24,15 @@ class TestableDocumentTransferManager extends DocumentTransferManager
 {
     private $findObjectsResponse = false;
 
+    /** @var string[] */
+    public $findObjectsUrls = [];
+
+    public function setRepositories($documentRepository, $objectManager): void
+    {
+        $this->documentRepository = $documentRepository;
+        $this->objectManager = $objectManager;
+    }
+
     public function setFindObjectsResponse($response): void
     {
         $this->findObjectsResponse = $response;
@@ -31,6 +40,7 @@ class TestableDocumentTransferManager extends DocumentTransferManager
 
     protected function fetchFindObjectsXml(string $url)
     {
+        $this->findObjectsUrls[] = $url;
         return $this->findObjectsResponse;
     }
 
@@ -160,5 +170,69 @@ class DocumentTransferManagerTest extends TestCase
         $ref->setValue($manager, null);
 
         self::assertNull($manager->callResolveFedoraPid('urn:nbn:de:bsz:14-qucosa2-1000895'));
+    }
+
+    public function deleteStates(): array
+    {
+        return ['delete' => [''], 'inactivate' => ['inactivate'], 'revert' => ['revert']];
+    }
+
+    /**
+     * @dataProvider deleteStates
+     */
+    public function testChangeOfStateClearsTheParent(string $state): void
+    {
+        $urn = 'urn:nbn:de:bsz:14-qucosa2-1000895';
+        $xml = '<mods:mods xmlns:mods="http://www.loc.gov/mods/v3"><mods:relatedItem type="series">'
+            . '<mods:identifier type="urn">' . $urn . '</mods:identifier></mods:relatedItem></mods:mods>';
+
+        self::assertTrue($this->deleteDocument($xml, $state, true));
+        self::assertCount(1, $this->manager->findObjectsUrls);
+        self::assertStringContainsString(rawurlencode($urn), $this->manager->findObjectsUrls[0]);
+    }
+
+    /**
+     * @dataProvider deleteStates
+     */
+    public function testChangeOfStateSucceedsWithUnreadableMods(string $state): void
+    {
+        self::assertTrue($this->deleteDocument('not valid < xml >>', $state, true));
+    }
+
+    public function testFailedDeleteDoesNotClearTheParent(): void
+    {
+        self::assertFalse($this->deleteDocument('<mods/>', '', false));
+        self::assertSame([], $this->manager->findObjectsUrls);
+    }
+
+    private function deleteDocument(string $xml, string $state, bool $remoteResult): bool
+    {
+        if (!class_exists('TYPO3\CMS\Extbase\DomainObject\AbstractEntity')) {
+            eval('namespace TYPO3\CMS\Extbase\DomainObject; class AbstractEntity {}');
+        }
+        $repository = new class($remoteResult) {
+            private $result;
+            public function __construct(bool $result) { $this->result = $result; }
+            public function delete($document, $state) { return $this->result; }
+            public function update($document) {}
+            public function remove($document) {}
+        };
+        $objectManager = new class($repository) {
+            private $repository;
+            public function __construct($repository) { $this->repository = $repository; }
+            public function get($class) { return $this->repository; }
+        };
+        $document = new class($xml) {
+            private $xml;
+            public function __construct(string $xml) { $this->xml = $xml; }
+            public function getXmlData() { return $this->xml; }
+            public function getObjectIdentifier() { return 'qucosa:100'; }
+            public function setTransferStatus($status) {}
+            public function setState($state) {}
+        };
+        $this->manager->setRepositories($repository, $objectManager);
+        $this->manager->setRemoteRepository($repository);
+
+        return $this->manager->delete($document, $state);
     }
 }

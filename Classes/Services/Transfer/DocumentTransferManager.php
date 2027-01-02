@@ -312,7 +312,7 @@ class DocumentTransferManager
             switch ($state) {
                 case "revert":
                     if ($this->remoteRepository->delete($document, $state)) {
-                        $this->invalidateMetsCache($document->getObjectIdentifier());
+                        $this->invalidateDocumentAndHostCache($document);
                         $document->setTransferStatus(Document::TRANSFER_SENT);
                         $document->setState(Document::OBJECT_STATE_ACTIVE);
                         $this->documentRepository->update($document);
@@ -321,7 +321,7 @@ class DocumentTransferManager
                     break;
                 case "inactivate":
                     if ($this->remoteRepository->delete($document, $state)) {
-                        $this->invalidateMetsCache($document->getObjectIdentifier());
+                        $this->invalidateDocumentAndHostCache($document);
                         $document->setTransferStatus(Document::TRANSFER_SENT);
                         $document->setState(Document::OBJECT_STATE_INACTIVE);
                         $this->documentRepository->update($document);
@@ -334,7 +334,7 @@ class DocumentTransferManager
                     $elasticsearchRepository->delete($document, $state);
 
                     if ($this->remoteRepository->delete($document, $state)) {
-                        $this->invalidateMetsCache($document->getObjectIdentifier());
+                        $this->invalidateDocumentAndHostCache($document);
                         $document->setTransferStatus(Document::TRANSFER_SENT);
                         $document->setState(Document::OBJECT_STATE_DELETED);
                         $this->documentRepository->update($document);
@@ -403,6 +403,24 @@ class DocumentTransferManager
         } catch (\Throwable $e) {
             if ($logger) $logger->warning('invalidateMetsCache: exception for ' . $pid . ': ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Must not fail: the repository has already changed the state of the document.
+     *
+     * @param \EWW\Dpf\Domain\Model\Document $document
+     */
+    private function invalidateDocumentAndHostCache($document): void
+    {
+        $this->invalidateMetsCache($document->getObjectIdentifier());
+        $hostUrn = null;
+        try {
+            $mods = new \EWW\Dpf\Helper\Mods($document->getXmlData());
+            $hostUrn = $mods->getHostUrn();
+        } catch (\Throwable $e) {
+            // Unreadable MODS, handled like a document without a parent
+        }
+        $this->invalidateHostCache($hostUrn);
     }
 
     /**
