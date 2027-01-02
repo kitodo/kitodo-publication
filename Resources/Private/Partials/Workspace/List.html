@@ -161,10 +161,13 @@
                     <dpf:showDocumentType docType="{document._source.doctype}" />
                 </td>
                 <td>
-                    <a href="{dpf:uri.preview(documentIdentifier:'{document._id}', apiPid='{settings.apiPid}', pageUid:'{settings.landingPage}', deliverInactive:'{settings.api.deliverInactiveSecretKey}')}"
-                       data-toggle="tooltip" class="btn btn-sm btn-outline-secondary" title="{f:translate(key: 'manager.tooltip.preview')}" target="child">
-                        <i class="fas fa-eye"></i>
-                    </a>
+                    <f:comment>Researchers may not open discarded documents of other people, so the list gives no token for them. See DocumentVoter::canShowDetails().</f:comment>
+                    <f:if condition="{document._source.aliasState} != 'discarded'">
+                        <a href="{dpf:uri.preview(documentIdentifier:'{document._id}', apiPid='{settings.apiPid}', pageUid:'{settings.landingPage}', deliverInactive:'{settings.api.deliverInactiveSecretKey}')}"
+                           data-toggle="tooltip" class="btn btn-sm btn-outline-secondary" title="{f:translate(key: 'manager.tooltip.preview')}" target="child">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                    </f:if>
                 </td>
                 <td>
                     <span style="display:none;">{document._source.personsSort}</span>

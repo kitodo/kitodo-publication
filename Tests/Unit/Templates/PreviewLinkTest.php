@@ -25,6 +25,24 @@ class PreviewLinkTest extends UnitTestCase
         }
     }
 
+    /**
+     * The search also lists discarded documents of other people, which a researcher may not open.
+     *
+     * @test
+     */
+    public function listGivesNoTokenForDiscardedDocuments()
+    {
+        $html = file_get_contents(__DIR__ . '/../../../Resources/Private/Partials/Workspace/List.html');
+
+        $guarded = preg_match(
+            '/<f:if condition="\{document\._source\.aliasState\} != \'discarded\'">\s*<a href="\{dpf:uri\.preview\(/',
+            $html
+        );
+
+        $this->assertSame(1, $guarded);
+        $this->assertSame(1, substr_count($html, 'deliverInactiveSecretKey'));
+    }
+
     public function templates(): array
     {
         return [
