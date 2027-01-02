@@ -8,7 +8,9 @@ use EWW\Dpf\Services\Mets\MetsSource;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use ReflectionProperty;
+use TYPO3\CMS\Core\Error\Http\ForbiddenException;
 use TYPO3\CMS\Extbase\Mvc\Web\Request;
+use TYPO3\CMS\Extbase\Mvc\Web\Response;
 
 /**
  * Fedora ignores a part after "#", but the database lookup does not. With such an
@@ -62,7 +64,14 @@ class GetFileControllerIdentifierTest extends TestCase
         ];
     }
 
-    private function initialize(string $action, $qid): void
+    public function testActionThatIsNotAllowedGives403(): void
+    {
+        $this->expectException(ForbiddenException::class);
+        $this->expectExceptionCode(403);
+        $this->initialize('mets', 'qucosa-107457', ['dataCite', 'zip']);
+    }
+
+    private function initialize(string $action, $qid, array $allowedActions = null): void
     {
         $controller = new GetFileController(
             $this->createMock(DocumentRepository::class),
@@ -74,7 +83,8 @@ class GetFileControllerIdentifierTest extends TestCase
         $request->method('hasArgument')->with('qid')->willReturn(true);
         $request->method('getArgument')->with('qid')->willReturn($qid);
         $this->set($controller, 'request', $request);
-        $this->set($controller, 'settings', ['allowedActions' => [$action]]);
+        $this->set($controller, 'response', $this->createMock(Response::class));
+        $this->set($controller, 'settings', ['allowedActions' => $allowedActions ?? [$action]]);
         $method = new ReflectionMethod(GetFileController::class, 'initializeAction');
         $method->setAccessible(true);
         $method->invoke($controller);

@@ -713,7 +713,7 @@ class GetFileController extends ActionController
 
         if ($action !== 'index' && $this->isForbidden($action)) {
             $this->response->setStatus(403);
-            throw new ForbiddenException();
+            throw new ForbiddenException(sprintf("Action %s is not allowed", $action), 403);
         }
 
         // Fedora ignores a part after "#", but the database lookup of the embargo does not
